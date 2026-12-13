@@ -105,6 +105,8 @@ function serializePlayers(room) {
     color: p.color,
     side: p.side || null,
     isBot: p.isBot || false,
+    isCoach: p.isCoach || false,
+    elo: p.elo || null,
     connected: p.connected,
   }));
 }
@@ -122,8 +124,14 @@ function initGameStateForRoom(room) {
     const whiteIdx = room.players.findIndex(p => p.side === 'w');
     gs.currentTurn = whiteIdx >= 0 ? whiteIdx : 0;
     chessEngine.hydrateLegalMoves(gs);
+    if ((room.hasBots || room.isLocalGame) && !room.players[gs.currentTurn]?.isBot) {
+      gs.coachPlan = chessEngine.getCoachSuggestions(gs, 2);
+    } else {
+      gs.coachPlan = null;
+    }
     room.gameState = gs;
     room._chessSnapshots = [];
+    room._chessRedoStack = [];
   } else {
     room.gameState = ludoEngine.createInitialState(room.players.length);
   }
@@ -348,15 +356,18 @@ function playChessBotTurn(room, epoch) {
   if (!move) return;
 
   if (!room._chessSnapshots) room._chessSnapshots = [];
+  if (!room._chessRedoStack) room._chessRedoStack = [];
   const beforeSnap = chessEngine.createSnapshot(gs);
   const result = chessEngine.executeMove(gs, room.players, move.from, move.to, move.promotion || 'Q');
   if (!result) return;
   room._chessSnapshots.push(beforeSnap);
+  room._chessRedoStack = [];
 
   const botEval = chessEngine.analyzePositionAndMove(beforeSnap, result.move, result.san, gs);
   if (botEval) {
     gs.evalCp = botEval.evalCp;
   }
+  gs.coachPlan = gs.winner === null ? chessEngine.getCoachSuggestions(gs, 2) : null;
 
   io.to(room.code).emit('chessMoved', {
     playerIndex: botIndex,
@@ -390,7 +401,8 @@ io.on('connection', (socket) => {
     const gt = sanitizeGameType(gameType);
     const roomCode = generateRoomCode();
     const isChess = gt === 'chess';
-    const side = isChess ? (hostSide === 'b' ? 'b' : 'w') : null;
+    const resolvedSide = hostSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (hostSide === 'b' ? 'b' : 'w');
+    const side = isChess ? resolvedSide : null;
     const color = isChess ? (side === 'w' ? 'yellow' : 'blue') : hostColor;
     const availableColors = isChess ? [] : PLAYER_COLORS.filter(c => c !== color);
 
@@ -427,16 +439,29 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('createBotGame', ({ playerName, botCount = 1, difficulty = 'medium', hostColor = 'red', hostSide = 'w', gameType = 'ludo', playerId }, callback) => {
+  socket.on('createBotGame', ({ playerName, botCount = 1, difficulty = 'medium', hostColor = 'red', hostSide = 'w', gameType = 'ludo', isCoachMode = false, playerId }, callback) => {
     const gt = sanitizeGameType(gameType);
     const roomCode = generateRoomCode();
     const isChess = gt === 'chess';
     const bots = isChess ? 1 : Math.min(Math.max(botCount, 1), 3);
 
     const ludoBotNames = ['Grandmaster Bot', 'Atlas AI', 'Vanguard AI'];
-    const chessBotNames = { easy: 'Novice Engine', medium: 'Club Tactician', hard: 'Grandmaster AI' };
+    const chessBotProfiles = {
+      easy: { name: 'Jimmy', elo: 600 },
+      medium: { name: 'Nelson', elo: 1200 },
+      hard: { name: 'Master AI', elo: 2400 },
+      '600': { name: 'Coach David', elo: 600 },
+      '900': { name: 'Coach David', elo: 900 },
+      '1200': { name: 'Coach David', elo: 1200 },
+      '1600': { name: 'Coach David', elo: 1600 },
+      '2000': { name: 'Coach David', elo: 2000 },
+      '2400': { name: 'Coach David', elo: 2400 },
+      '2800': { name: 'Coach David', elo: 2800 },
+      '3200': { name: 'Coach David', elo: 3200 },
+    };
 
-    const side = isChess ? (hostSide === 'b' ? 'b' : 'w') : null;
+    const resolvedSide = hostSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (hostSide === 'b' ? 'b' : 'w');
+    const side = isChess ? resolvedSide : null;
     const color = isChess ? (side === 'w' ? 'yellow' : 'blue') : hostColor;
     const availableColors = isChess ? [] : PLAYER_COLORS.filter(c => c !== color);
 
@@ -453,20 +478,24 @@ io.on('connection', (socket) => {
       maxPlayers: bots + 1,
       createdAt: Date.now(),
       hasBots: true,
+      isCoachMode: Boolean(isCoachMode),
       matchEpoch: 0,
     };
 
     for (let i = 0; i < bots; i++) {
       const botSide = isChess ? (side === 'w' ? 'b' : 'w') : null;
       const botColor = isChess ? (botSide === 'w' ? 'yellow' : 'blue') : availableColors.shift();
+      const profile = chessBotProfiles[String(difficulty)] || chessBotProfiles.medium;
       room.players.push({
         id: `bot-${roomCode}-${i}`,
-        name: isChess ? (chessBotNames[difficulty] || 'Chess AI') : (ludoBotNames[i] || `Bot ${i + 1}`),
+        name: isChess ? (isCoachMode ? 'Coach David' : profile.name) : (ludoBotNames[i] || `Bot ${i + 1}`),
+        elo: isChess ? profile.elo : null,
+        isCoach: Boolean(isChess && isCoachMode),
         color: botColor,
         side: botSide,
         connected: true,
         isBot: true,
-        difficulty,
+        difficulty: String(difficulty),
       });
     }
 
@@ -851,12 +880,16 @@ io.on('connection', (socket) => {
     const result = chessEngine.executeMove(gs, room.players, from, to, promotion);
     if (!result) return callback?.({ success: false, error: 'Illegal move.' });
     room._chessSnapshots.push(beforeSnap);
+    room._chessRedoStack = [];
 
     // Run live coach evaluation in practice modes (Vs AI or Local Pass & Play)
     if (room.hasBots || room.isLocalGame) {
       gs.coachNote = chessEngine.analyzePositionAndMove(beforeSnap, result.move, result.san, gs);
+      const nextIsBot = Boolean(room.players[gs.currentTurn]?.isBot);
+      gs.coachPlan = (!nextIsBot && gs.winner === null) ? chessEngine.getCoachSuggestions(gs, 2) : null;
     } else {
       gs.coachNote = null;
+      gs.coachPlan = null;
     }
 
     io.to(playerInfo.roomCode).emit('chessMoved', {
@@ -905,10 +938,10 @@ io.on('connection', (socket) => {
     const room = rooms[playerInfo.roomCode];
     if (!room || room.gameType !== 'chess') return callback?.({ success: false });
     if (!room.hasBots && !room.isLocalGame) {
-      return callback?.({ success: false, error: 'Undo is only available in AI & Local practice.' });
+      return callback?.({ success: false, error: 'Reverse is only available in Coach, AI & Local practice.' });
     }
     const snaps = room._chessSnapshots || [];
-    if (snaps.length === 0) return callback?.({ success: false, error: 'No moves to undo.' });
+    if (snaps.length === 0) return callback?.({ success: false, error: 'No moves to reverse.' });
 
     room.matchEpoch = (room.matchEpoch || 0) + 1; // Cancel any pending AI move
     room.status = 'playing';
@@ -916,17 +949,70 @@ io.on('connection', (socket) => {
     const gs = room.gameState;
     const isBotTurn = room.players[gs.currentTurn]?.isBot;
     const popCount = (room.hasBots && !isBotTurn && snaps.length >= 2) ? 2 : 1;
+    const forwardSnap = chessEngine.createSnapshot(gs);
+    const popped = [];
     let targetSnap = null;
     for (let i = 0; i < popCount && snaps.length > 0; i++) {
       targetSnap = snaps.pop();
+      popped.unshift(targetSnap);
     }
     if (!targetSnap) return callback?.({ success: false });
 
+    if (!room._chessRedoStack) room._chessRedoStack = [];
+    room._chessRedoStack.push({ restoreBefore: popped, forwardSnap });
+
     chessEngine.restoreSnapshot(gs, targetSnap);
+    const landsOnBot = Boolean(room.players[gs.currentTurn]?.isBot);
+    if (!landsOnBot && (room.hasBots || room.isLocalGame)) {
+      gs.coachPlan = gs.coachPlan || chessEngine.getCoachSuggestions(gs, 2);
+    }
     gs.coachNote = {
-      san: 'Undo',
+      san: 'Reverse',
       quality: 'Practice',
-      tip: 'Move taken back — test a different idea or use Coach Hint!',
+      tip: landsOnBot
+        ? 'Move reversed — Coach is preparing a fresh response.'
+        : 'Move reversed — pick a Coach suggestion or try another move!',
+      evalCp: gs.evalCp || 0,
+    };
+
+    io.to(playerInfo.roomCode).emit('chessMoved', {
+      playerIndex: gs.currentTurn,
+      move: null,
+      san: null,
+      isUndo: true,
+      gameState: gs,
+    });
+    if (landsOnBot) scheduleBotTurn(room);
+    persistGames();
+    callback?.({ success: true });
+  });
+
+  socket.on('chessRedo', (_, callback) => {
+    const playerInfo = players[socket.id];
+    if (!playerInfo) return callback?.({ success: false });
+    const room = rooms[playerInfo.roomCode];
+    if (!room || room.gameType !== 'chess') return callback?.({ success: false });
+    if (!room.hasBots && !room.isLocalGame) {
+      return callback?.({ success: false, error: 'Redo is only available in Coach, AI & Local practice.' });
+    }
+    const redoStack = room._chessRedoStack || [];
+    if (redoStack.length === 0) return callback?.({ success: false, error: 'No reversed move to redo.' });
+
+    room.matchEpoch = (room.matchEpoch || 0) + 1;
+    room.status = 'playing';
+    const entry = redoStack.pop();
+    if (!room._chessSnapshots) room._chessSnapshots = [];
+    for (const s of entry.restoreBefore) room._chessSnapshots.push(s);
+
+    const gs = room.gameState;
+    chessEngine.restoreSnapshot(gs, entry.forwardSnap);
+    if (!room.players[gs.currentTurn]?.isBot && (room.hasBots || room.isLocalGame)) {
+      gs.coachPlan = gs.coachPlan || chessEngine.getCoachSuggestions(gs, 2);
+    }
+    gs.coachNote = {
+      san: 'Redo',
+      quality: 'Practice',
+      tip: 'Stepped forward to the previously reversed position.',
       evalCp: gs.evalCp || 0,
     };
 
@@ -939,6 +1025,41 @@ io.on('connection', (socket) => {
     });
     persistGames();
     callback?.({ success: true });
+  });
+
+  socket.on('chessSwapSide', (_, callback) => {
+    const playerInfo = players[socket.id];
+    if (!playerInfo) return callback?.({ success: false });
+    const room = rooms[playerInfo.roomCode];
+    if (!room || room.gameType !== 'chess' || !room.hasBots || room.isLocalGame) {
+      return callback?.({ success: false, error: 'Side swap is available in Coach & AI matches.' });
+    }
+
+    room.players.forEach(p => {
+      p.side = p.side === 'w' ? 'b' : 'w';
+      p.color = p.side === 'w' ? 'yellow' : 'blue';
+    });
+
+    room.status = 'playing';
+    initGameStateForRoom(room);
+    persistGames();
+
+    const playerList = serializePlayers(room);
+    io.to(playerInfo.roomCode).emit('gameStarted', {
+      gameType: room.gameType,
+      gameState: room.gameState,
+      players: playerList,
+      currentTurn: room.gameState.currentTurn,
+    });
+
+    const firstPlayer = room.players[room.gameState.currentTurn];
+    if (firstPlayer?.isBot) scheduleBotTurn(room);
+
+    callback?.({
+      success: true,
+      side: room.players[playerInfo.playerIndex]?.side,
+      players: playerList,
+    });
   });
 
   socket.on('getChessPuzzles', (_, callback) => {

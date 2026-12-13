@@ -607,19 +607,35 @@ function getThreatenedSquares(board, side) {
   return threats;
 }
 
-function describeMoveReason(move, san, givesCheck, isCheckmate) {
-  if (isCheckmate) return 'Delivers checkmate!';
-  if (move.castle === 'K' || move.castle === 'Q') return 'Castles King to safety and activates Rook.';
-  if (move.promotion) return `Promotes Pawn to ${PIECE_NAMES[move.promotion] || 'Queen'}!`;
+function describeMoveReason(move, san, givesCheck, isCheckmate, beforeBoard = null, afterBoard = null) {
+  if (isCheckmate) return 'Delivers checkmate — game over!';
+  if (move.castle === 'K' || move.castle === 'Q') return 'Gets your King castled to safety and activates the Rook.';
+  if (move.promotion) return `Promotes that pawn into a powerful ${PIECE_NAMES[move.promotion] || 'Queen'}!`;
+
+  const side = move.piece[0];
+  const opp = side === 'w' ? 'b' : 'w';
   const pName = PIECE_NAMES[move.piece[1]] || 'Piece';
   const destSq = FILES[move.to[1]] + RANKS[move.to[0]];
   const isCenter = move.to[0] >= 2 && move.to[0] <= 5 && move.to[1] >= 2 && move.to[1] <= 5;
-  if (move.captured && givesCheck) return `Captures ${PIECE_NAMES[move.captured[1]]} with check!`;
-  if (move.captured) return `Wins ${PIECE_NAMES[move.captured[1]]} on ${destSq}.`;
-  if (givesCheck) return `Forces King response with check on ${destSq}.`;
-  if ((move.piece[1] === 'N' || move.piece[1] === 'B') && isCenter) return `Develops ${pName} toward central control (${destSq}).`;
-  if (isCenter) return `Claims central space on ${destSq}.`;
-  return `Improves ${pName} activity to ${destSq}.`;
+  const wasAttacked = beforeBoard && move.piece[1] !== 'K' && isSquareAttacked(beforeBoard, move.from[0], move.from[1], opp);
+  const destSafe = afterBoard ? !isSquareAttacked(afterBoard, move.to[0], move.to[1], opp) : true;
+
+  if (move.captured) {
+    const capName = PIECE_NAMES[move.captured[1]] || 'Piece';
+    const gain = (PIECE_VALUES[move.captured[1]] || 0) - (PIECE_VALUES[move.piece[1]] || 0);
+    if (givesCheck) return `Takes the ${capName} on ${destSq} with check!`;
+    if (destSafe) return `Grabs the undefended ${capName} on ${destSq}.`;
+    if (gain > 0) return `Wins the exchange capturing the ${capName} on ${destSq}.`;
+    if (gain === 0) return `Trades ${capName}s cleanly on ${destSq}.`;
+    return `Captures on ${destSq} to open lines.`;
+  }
+
+  if (givesCheck) return `Checks the King on ${destSq}, forcing a response.`;
+  if (wasAttacked && destSafe) return `Rescues your attacked ${pName} onto a safe square (${destSq}).`;
+  if (move.piece[1] === 'K') return `Steps the King to a safer spot on ${destSq}.`;
+  if ((move.piece[1] === 'N' || move.piece[1] === 'B') && isCenter) return `Develops your ${pName} actively toward the center (${destSq}).`;
+  if (isCenter) return `Stakes a claim in the center on ${destSq}.`;
+  return `Moves your ${pName} to a stronger square on ${destSq}.`;
 }
 
 function createSnapshot(gameState) {
@@ -643,6 +659,7 @@ function createSnapshot(gameState) {
     evalCp: gameState.evalCp,
     threats: (gameState.threats || []).map(t => ({ ...t })),
     coachNote: gameState.coachNote ? { ...gameState.coachNote } : null,
+    coachPlan: gameState.coachPlan ? JSON.parse(JSON.stringify(gameState.coachPlan)) : null,
   };
 }
 
@@ -667,10 +684,17 @@ function restoreSnapshot(gameState, snap) {
   gameState.evalCp = snap.evalCp;
   gameState.threats = (snap.threats || []).map(t => ({ ...t }));
   gameState.coachNote = snap.coachNote ? { ...snap.coachNote } : null;
+  gameState.coachPlan = snap.coachPlan ? JSON.parse(JSON.stringify(snap.coachPlan)) : null;
   hydrateLegalMoves(gameState);
 }
 
-function getBestScoredMove(state, depth = 2) {
+function isBookLine(moveHistory, sanCandidate) {
+  const hist = (moveHistory || []).map(m => m.san.replace(/[+#]/g, ''));
+  const line = [...hist, sanCandidate.replace(/[+#]/g, '')].join(' ');
+  return OPENINGS.some(([prefix]) => prefix === line || prefix.startsWith(line + ' '));
+}
+
+function getBestScoredMove(state, depth = 2, qDepth = 1) {
   const color = state.turn;
   const opp = color === 'w' ? 'b' : 'w';
   const legal = getLegalMoves(state, color);
@@ -689,7 +713,7 @@ function getBestScoredMove(state, depth = 2) {
       castling: computeNextCastling(state.castling, m),
       enPassant: m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null,
     };
-    const val = alphaBeta(nextState, depth - 1, -Infinity, Infinity, false, color);
+    const val = alphaBeta(nextState, depth - 1, -Infinity, Infinity, false, color, qDepth, 0);
     evals.push({ move: m, val });
     if (val > bestVal) {
       bestVal = val;
@@ -699,36 +723,131 @@ function getBestScoredMove(state, depth = 2) {
   return { bestMove, bestVal, evals, legal };
 }
 
+function getTopScoredMoves(state, maxDepth = 3, qDepth = 2, maxMs = 240, limit = 2) {
+  const color = state.turn;
+  const opp = color === 'w' ? 'b' : 'w';
+  const legal = getLegalMoves(state, color);
+  if (legal.length === 0) return [];
+  orderMoves(legal);
+
+  const histLen = (state.moveHistory || []).length;
+  const candidates = [];
+
+  // Pass 1: full depth-2 + quiescence scan so zero tactical blunders slip through
+  for (const m of legal) {
+    if (m.promotion && m.promotion !== 'Q') continue;
+    const nextBoard = applyMoveToBoard(state.board, m);
+    const nextCast = computeNextCastling(state.castling, m);
+    const nextEp = m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null;
+    const oppCheck = isInCheck(nextBoard, opp);
+    const nextState = { board: nextBoard, turn: opp, castling: nextCast, enPassant: nextEp };
+    const oppLegal = getLegalMoves(nextState, opp);
+    const isMate = oppCheck && oppLegal.length === 0;
+    const san = formatSAN(state, m, legal, oppCheck, isMate);
+
+    let val;
+    if (isMate) {
+      val = 99999;
+    } else if (oppLegal.length === 0) {
+      val = 0; // Stalemate
+    } else {
+      val = alphaBeta(nextState, 1, -Infinity, Infinity, false, color, qDepth, 0);
+      if (histLen < 10 && isBookLine(state.moveHistory, san)) {
+        val += 18;
+      }
+    }
+    candidates.push({ move: m, nextState, nextBoard, oppCheck, isMate, san, val });
+  }
+
+  candidates.sort((a, b) => b.val - a.val);
+
+  // Pass 2: refine top candidates to maxDepth with quiescence search bounded by maxMs
+  if (maxDepth >= 3 && candidates.length > 0 && candidates[0].val < 90000) {
+    const deadline = Date.now() + maxMs;
+    const topSlice = candidates.slice(0, Math.min(8, candidates.length));
+    for (const c of topSlice) {
+      if (Date.now() > deadline) break;
+      if (c.isMate) continue;
+      let deepVal = alphaBeta(c.nextState, maxDepth - 1, -Infinity, Infinity, false, color, qDepth, deadline);
+      if (histLen < 10 && isBookLine(state.moveHistory, c.san)) deepVal += 18;
+      c.val = deepVal;
+    }
+    candidates.sort((a, b) => b.val - a.val);
+  }
+
+  return candidates.slice(0, limit).map(c => ({
+    from: c.move.from,
+    to: c.move.to,
+    promotion: c.move.promotion || null,
+    san: c.san,
+    reason: describeMoveReason(c.move, c.san, c.oppCheck, c.isMate, state.board, c.nextBoard),
+    val: c.val,
+    evalCp: color === 'w' ? Math.round(c.val) : -Math.round(c.val),
+  }));
+}
+
 function getHintMove(gameState) {
   if (gameState.winner !== null) return null;
-  const res = getBestScoredMove(gameState, 2);
-  if (!res) return null;
-  const { bestMove, bestVal, legal } = res;
-  const opp = gameState.turn === 'w' ? 'b' : 'w';
-  const nextBoard = applyMoveToBoard(gameState.board, bestMove);
-  const oppInCheck = isInCheck(nextBoard, opp);
-  const oppLegal = getLegalMoves({
-    board: nextBoard, turn: opp,
-    castling: computeNextCastling(gameState.castling, bestMove),
-    enPassant: bestMove.doublePush ? { r: (bestMove.from[0] + bestMove.to[0]) / 2, c: bestMove.from[1] } : null,
-  }, opp);
-  const isMate = oppInCheck && oppLegal.length === 0;
-  const san = formatSAN(gameState, bestMove, legal, oppInCheck, isMate);
-  const evalCp = gameState.turn === 'w' ? bestVal : -bestVal;
+  const top = getTopScoredMoves(gameState, 3, 2, 260, 1);
+  return top[0] || null;
+}
+
+function getCoachSuggestions(gameState, maxSuggestions = 2) {
+  if (!gameState || gameState.winner !== null) return null;
+  const side = gameState.turn;
+  const top = getTopScoredMoves(gameState, 3, 2, 160, maxSuggestions);
+  if (!top || top.length === 0) return null;
+
+  const primary = top[0];
+  const filtered = [primary];
+  if (top[1] && primary.val < 90000 && (primary.val - top[1].val) <= 130) {
+    filtered.push(top[1]);
+  }
+
+  let pieceCount = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (gameState.board[r][c]) pieceCount++;
+    }
+  }
+  const sideEvalCp = side === 'w' ? primary.evalCp : -primary.evalCp;
+  const threats = getThreatenedSquares(gameState.board, side);
+
+  let headline = `Recommended: ${primary.san} — ${primary.reason}`;
+  if (gameState.inCheck) {
+    headline = 'Watch out — your King is in check! Block, capture my attacker, or step to safety.';
+  } else if (threats.length > 0) {
+    const h = threats[0];
+    headline = `Heads up! Your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is hanging right now. Protect or move it!`;
+  } else if ((gameState.moveHistory || []).length < 10) {
+    headline = 'Opening goal: bring out your Knights and Bishops toward the center and castle early.';
+  } else if (pieceCount <= 10) {
+    headline = 'Endgame time! Bring your King toward the center and look to push passed pawns.';
+  } else if (sideEvalCp > 250) {
+    headline = "You're ahead! Keep your pieces coordinated, trade carefully, and protect your King.";
+  } else if (sideEvalCp < -260) {
+    headline = "Stay sharp — don't give up! Look for active counterplay and target loose pieces.";
+  } else if (primary.val - (filtered[1]?.val ?? primary.val) > 85) {
+    headline = `Key moment: ${primary.san} stands out — ${primary.reason}`;
+  }
 
   return {
-    from: bestMove.from,
-    to: bestMove.to,
-    promotion: bestMove.promotion || null,
-    san,
-    reason: describeMoveReason(bestMove, san, oppInCheck, isMate),
-    evalCp,
+    turn: side,
+    headline,
+    suggestions: filtered.map(s => ({
+      from: s.from,
+      to: s.to,
+      promotion: s.promotion,
+      san: s.san,
+      reason: s.reason,
+      evalCp: s.evalCp,
+    })),
   };
 }
 
 function analyzePositionAndMove(beforeSnap, playedMove, san, afterState) {
   const moverColor = beforeSnap.turn;
-  const res = getBestScoredMove(beforeSnap, 2);
+  const res = getBestScoredMove(beforeSnap, 2, 1);
   if (!res) return null;
 
   const { bestMove, bestVal, evals, legal } = res;
@@ -749,24 +868,43 @@ function analyzePositionAndMove(beforeSnap, playedMove, san, afterState) {
   const bestCheck = isInCheck(bestNextBoard, opp);
   const bestSan = formatSAN(beforeSnap, bestMove, legal, bestCheck, false);
 
-  let quality = isBookMove ? 'Best' : 'Best';
-  if (!isBookMove) {
+  let quality = 'Best';
+  if (isBookMove) {
+    quality = 'Book';
+  } else {
     if (cpLoss > 280) quality = 'Blunder';
     else if (cpLoss > 125) quality = 'Mistake';
     else if (cpLoss > 50) quality = 'Inaccuracy';
-    else if (cpLoss > 15) quality = 'Good';
+    else if (cpLoss > 20) quality = 'Good';
+    else if (cpLoss > 8) quality = 'Excellent';
+    else if (playedMove.captured && !bestMove.captured && playedVal >= bestVal - 5 && PIECE_VALUES[playedMove.piece[1]] >= 320 && isSquareAttacked(afterState.board, playedMove.to[0], playedMove.to[1], opp)) {
+      quality = 'Brilliant';
+    }
   }
 
   const hanging = getThreatenedSquares(afterState.board, moverColor);
-  let tip = isBookMove
-    ? `Opening theory (${afterState.opening}).`
-    : describeMoveReason(playedMove, san, Boolean(afterState.inCheck), afterState.resultReason === 'checkmate');
+  const moveDesc = describeMoveReason(playedMove, san, Boolean(afterState.inCheck), afterState.resultReason === 'checkmate', beforeSnap.board, afterState.board);
+  const bestDesc = describeMoveReason(bestMove, bestSan, bestCheck, false, beforeSnap.board, bestNextBoard);
 
-  if (hanging.length > 0 && (quality === 'Mistake' || quality === 'Blunder')) {
+  let tip;
+  if (quality === 'Book') {
+    tip = `Classical theory! You're following ${afterState.opening}.`;
+  } else if (quality === 'Brilliant') {
+    tip = `Brilliant sacrifice! ${san} tears the position open and puts real pressure on the King.`;
+  } else if (quality === 'Best' || quality === 'Excellent') {
+    tip = quality === 'Best' ? `Nice find! ${moveDesc}` : `Strong move! ${moveDesc}`;
+  } else if (quality === 'Good') {
+    tip = `Solid choice — ${moveDesc}`;
+  } else if (hanging.length > 0 && (quality === 'Mistake' || quality === 'Blunder')) {
     const h = hanging[0];
-    tip = `Watch out: your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is undefended! Stronger was ${bestSan}.`;
-  } else if (quality === 'Inaccuracy' || quality === 'Mistake' || quality === 'Blunder') {
-    tip = `Stronger was ${bestSan} — ${describeMoveReason(bestMove, bestSan, bestCheck, false)}`;
+    const warn = quality === 'Blunder' ? 'Ouch — that drops material!' : 'Careful!';
+    tip = `${warn} Your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is left undefended. Hit Reverse and look at ${bestSan}!`;
+  } else if (quality === 'Blunder') {
+    tip = `Whoa, hold up! That slipped a big edge — ${bestSan} was crucial here. Hit Reverse to try another move!`;
+  } else if (quality === 'Mistake') {
+    tip = `Hold on — let's rethink that! Playing ${bestSan} was much better here: ${bestDesc}`;
+  } else {
+    tip = `Not bad, though ${bestSan} was a touch sharper — ${bestDesc}`;
   }
 
   return {
@@ -782,7 +920,7 @@ function analyzePositionAndMove(beforeSnap, playedMove, san, afterState) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// CHESS AI (ALPHA-BETA + PST + MVV-LVA)
+// CHESS AI (ITERATIVE ALPHA-BETA + QUIESCENCE + PST + MVV-LVA)
 // ═══════════════════════════════════════════════════════════════
 
 function evaluateBoard(board, perspectiveColor) {
@@ -809,16 +947,69 @@ function orderMoves(moves) {
   });
 }
 
-function alphaBeta(simState, depth, alpha, beta, maximizing, aiColor) {
+function quiesce(simState, alpha, beta, maximizing, aiColor, qDepth, deadline) {
+  if (deadline && Date.now() > deadline) return evaluateBoard(simState.board, aiColor);
+  const standPat = evaluateBoard(simState.board, aiColor);
+  if (qDepth <= 0) return standPat;
+
+  if (maximizing) {
+    if (standPat >= beta) return beta;
+    if (alpha < standPat) alpha = standPat;
+  } else {
+    if (standPat <= alpha) return alpha;
+    if (beta > standPat) beta = standPat;
+  }
+
+  const captures = getLegalMoves(simState, simState.turn).filter(m => m.captured || m.promotion);
+  if (captures.length === 0) return standPat;
+  orderMoves(captures);
+  const nextTurn = simState.turn === 'w' ? 'b' : 'w';
+
+  if (maximizing) {
+    for (const m of captures) {
+      if (m.promotion && m.promotion !== 'Q') continue;
+      const nextState = {
+        board: applyMoveToBoard(simState.board, m),
+        turn: nextTurn,
+        castling: computeNextCastling(simState.castling, m),
+        enPassant: null,
+      };
+      const score = quiesce(nextState, alpha, beta, false, aiColor, qDepth - 1, deadline);
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    }
+    return alpha;
+  } else {
+    for (const m of captures) {
+      if (m.promotion && m.promotion !== 'Q') continue;
+      const nextState = {
+        board: applyMoveToBoard(simState.board, m),
+        turn: nextTurn,
+        castling: computeNextCastling(simState.castling, m),
+        enPassant: null,
+      };
+      const score = quiesce(nextState, alpha, beta, true, aiColor, qDepth - 1, deadline);
+      if (score <= alpha) return alpha;
+      if (score < beta) beta = score;
+    }
+    return beta;
+  }
+}
+
+function alphaBeta(simState, depth, alpha, beta, maximizing, aiColor, qDepth = 0, deadline = 0) {
+  if (deadline && Date.now() > deadline) return evaluateBoard(simState.board, aiColor);
+
   const legal = getLegalMoves(simState, simState.turn);
   if (legal.length === 0) {
     if (isInCheck(simState.board, simState.turn)) {
       return simState.turn === aiColor ? -99999 - depth : 99999 + depth;
     }
-    return 0; // Stalemate
+    return 0;
   }
   if (depth === 0) {
-    return evaluateBoard(simState.board, aiColor);
+    return qDepth > 0
+      ? quiesce(simState, alpha, beta, maximizing, aiColor, qDepth, deadline)
+      : evaluateBoard(simState.board, aiColor);
   }
 
   orderMoves(legal);
@@ -827,14 +1018,14 @@ function alphaBeta(simState, depth, alpha, beta, maximizing, aiColor) {
   if (maximizing) {
     let maxEval = -Infinity;
     for (const m of legal) {
-      if (m.promotion && m.promotion !== 'Q') continue; // Prune underpromotions in search
+      if (m.promotion && m.promotion !== 'Q') continue;
       const nextState = {
         board: applyMoveToBoard(simState.board, m),
         turn: nextTurn,
         castling: computeNextCastling(simState.castling, m),
         enPassant: m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null,
       };
-      const ev = alphaBeta(nextState, depth - 1, alpha, beta, false, aiColor);
+      const ev = alphaBeta(nextState, depth - 1, alpha, beta, false, aiColor, qDepth, deadline);
       if (ev > maxEval) maxEval = ev;
       if (ev > alpha) alpha = ev;
       if (beta <= alpha) break;
@@ -850,7 +1041,7 @@ function alphaBeta(simState, depth, alpha, beta, maximizing, aiColor) {
         castling: computeNextCastling(simState.castling, m),
         enPassant: m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null,
       };
-      const ev = alphaBeta(nextState, depth - 1, alpha, beta, true, aiColor);
+      const ev = alphaBeta(nextState, depth - 1, alpha, beta, true, aiColor, qDepth, deadline);
       if (ev < minEval) minEval = ev;
       if (ev < beta) beta = ev;
       if (beta <= alpha) break;
@@ -859,45 +1050,75 @@ function alphaBeta(simState, depth, alpha, beta, maximizing, aiColor) {
   }
 }
 
+function getTierConfig(difficulty) {
+  const map = {
+    easy:   { depth: 1, qDepth: 0, noise: 110, maxMs: 120 },
+    medium: { depth: 2, qDepth: 0, noise: 18,  maxMs: 250 },
+    hard:   { depth: 3, qDepth: 2, noise: 4,   maxMs: 550 },
+    '600':  { depth: 1, qDepth: 0, noise: 125, maxMs: 100 },
+    '900':  { depth: 2, qDepth: 0, noise: 55,  maxMs: 160 },
+    '1200': { depth: 2, qDepth: 1, noise: 22,  maxMs: 240 },
+    '1600': { depth: 2, qDepth: 2, noise: 10,  maxMs: 320 },
+    '2000': { depth: 3, qDepth: 2, noise: 5,   maxMs: 450 },
+    '2400': { depth: 3, qDepth: 2, noise: 2,   maxMs: 550 },
+    '2800': { depth: 4, qDepth: 2, noise: 0,   maxMs: 700 },
+    '3200': { depth: 4, qDepth: 3, noise: 0,   maxMs: 850 },
+  };
+  return map[String(difficulty)] || map.medium;
+}
+
 function chooseBestMove(gameState, difficulty = 'medium') {
   const aiColor = gameState.turn;
   const legal = getLegalMoves(gameState, aiColor);
   if (legal.length === 0) return null;
 
-  if (difficulty === 'easy') {
+  const cfg = getTierConfig(difficulty);
+
+  if (cfg.depth === 1) {
     const scored = legal.map(m => {
-      let s = Math.random() * 140;
-      if (m.captured) s += PIECE_VALUES[m.captured[1]] * 0.4;
-      if (m.promotion === 'Q') s += 200;
+      let s = (Math.random() - 0.5) * cfg.noise;
+      if (m.captured) s += PIECE_VALUES[m.captured[1]] * 0.7;
+      if (m.promotion === 'Q') s += 400;
+      const nb = applyMoveToBoard(gameState.board, m);
+      s += evaluateBoard(nb, aiColor) * 0.35;
       return { m, s };
     }).sort((a, b) => b.s - a.s);
     const pool = scored.slice(0, Math.min(3, scored.length));
     return pool[Math.floor(Math.random() * pool.length)].m;
   }
 
-  const depth = difficulty === 'hard' ? 3 : 2;
   const opp = aiColor === 'w' ? 'b' : 'w';
   orderMoves(legal);
+  const deadline = Date.now() + cfg.maxMs;
 
   let bestMove = legal[0];
-  let bestVal = -Infinity;
 
-  for (const m of legal) {
-    if (m.promotion && m.promotion !== 'Q') continue;
-    const nextState = {
-      board: applyMoveToBoard(gameState.board, m),
-      turn: opp,
-      castling: computeNextCastling(gameState.castling, m),
-      enPassant: m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null,
-    };
-    let val = alphaBeta(nextState, depth - 1, -Infinity, Infinity, false, aiColor);
-    if (difficulty === 'medium') val += (Math.random() - 0.5) * 20;
-    else val += (Math.random() - 0.5) * 4;
+  // Iterative deepening up to cfg.depth bounded by deadline
+  for (let d = 2; d <= cfg.depth; d++) {
+    let iterBest = legal[0];
+    let iterBestVal = -Infinity;
+    let aborted = false;
 
-    if (val > bestVal) {
-      bestVal = val;
-      bestMove = m;
+    for (const m of legal) {
+      if (m.promotion && m.promotion !== 'Q') continue;
+      if (d > 2 && Date.now() > deadline) { aborted = true; break; }
+
+      const nextState = {
+        board: applyMoveToBoard(gameState.board, m),
+        turn: opp,
+        castling: computeNextCastling(gameState.castling, m),
+        enPassant: m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null,
+      };
+      let val = alphaBeta(nextState, d - 1, -Infinity, Infinity, false, aiColor, cfg.qDepth, d > 2 ? deadline : 0);
+      if (cfg.noise > 0) val += (Math.random() - 0.5) * cfg.noise;
+
+      if (val > iterBestVal) {
+        iterBestVal = val;
+        iterBest = m;
+      }
     }
+    if (!aborted) bestMove = iterBest;
+    if (Date.now() > deadline) break;
   }
 
   return bestMove;
@@ -1015,8 +1236,8 @@ function analyzeFullGame({ moves, pgn, players }) {
   }];
 
   const counts = {
-    w: { Best: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
-    b: { Best: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
+    w: { Book: 0, Brilliant: 0, Best: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
+    b: { Book: 0, Brilliant: 0, Best: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
   };
   const losses = { w: [], b: [] };
 
@@ -1095,6 +1316,7 @@ module.exports = {
   createSnapshot,
   restoreSnapshot,
   getHintMove,
+  getCoachSuggestions,
   analyzePositionAndMove,
   parseFEN,
   analyzeFullGame,

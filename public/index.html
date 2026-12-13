@@ -18,144 +18,196 @@
   <div id="screen-welcome" class="screen active">
     <div class="welcome-container">
       <div class="particles" id="particles"></div>
-      <div class="welcome-card">
-        <div class="logo">
-          <div class="logo-crest" data-icon="crown"></div>
-          <h1 class="logo-title">ROYALE<span class="logo-accent">SUITE</span></h1>
-          <p class="logo-subtitle">Enterprise Tabletop Arena &bull; Play Online or vs AI</p>
-        </div>
-
-        <!-- Game Selector -->
-        <div class="form-group">
-          <label>Select Game</label>
-          <div class="game-selector" id="gameSelector">
-            <button type="button" class="game-tab active" data-game="ludo">
-              <span class="game-tab-icon" data-icon="gameLudo"></span>
-              <span class="game-tab-name">Ludo</span>
-              <span class="game-tab-meta">2–4 Players</span>
-            </button>
-            <button type="button" class="game-tab" data-game="snakes">
-              <span class="game-tab-icon" data-icon="gameSnakes"></span>
-              <span class="game-tab-name">Snakes</span>
-              <span class="game-tab-meta">2–4 Players</span>
-            </button>
-            <button type="button" class="game-tab" data-game="chess">
-              <span class="game-tab-icon" data-icon="gameChess"></span>
-              <span class="game-tab-name">Chess</span>
-              <span class="game-tab-meta">1v1 Strategy</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="playerName">Player Name</label>
-          <input type="text" id="playerName" placeholder="Enter display name..." maxlength="15" autocomplete="off">
-        </div>
-
-        <!-- Color Picker (Ludo & Snakes) -->
-        <div class="form-group" id="hostColorGroup">
-          <label>Token Color</label>
-          <div class="color-picker" id="hostColorPicker">
-            <div class="color-opt selected" data-color="red" style="background:#DC2626;" title="Red"></div>
-            <div class="color-opt" data-color="yellow" style="background:#EAB308;" title="Yellow"></div>
-            <div class="color-opt" data-color="green" style="background:#16A34A;" title="Green"></div>
-            <div class="color-opt" data-color="blue" style="background:#2563EB;" title="Blue"></div>
-          </div>
-        </div>
-
-        <!-- Side Picker (Chess) -->
-        <div class="form-group hidden" id="hostSideGroup">
-          <label>Your Pieces</label>
-          <div class="side-picker" id="hostSidePicker">
-            <button type="button" class="side-opt selected" data-side="w">
-              <span class="side-swatch white"></span> White (First Move)
-            </button>
-            <button type="button" class="side-opt" data-side="b">
-              <span class="side-swatch black"></span> Black
-            </button>
-          </div>
-        </div>
-
-        <div class="welcome-buttons">
-          <button class="btn btn-primary" id="btnCreateRoom">
-            <span class="btn-icon" data-icon="plus"></span> Create Room
-          </button>
-          <button class="btn btn-secondary" id="btnShowJoin">
-            <span class="btn-icon" data-icon="login"></span> Join Room
-          </button>
-        </div>
-
-        <div class="mode-stack">
-          <button class="btn btn-mode-ai" id="btnShowBot">
-            <span class="btn-icon" data-icon="cpu"></span> Play vs AI Engine
-          </button>
-          <button class="btn btn-mode-local" id="btnShowLocal">
-            <span class="btn-icon" data-icon="users"></span> Pass &amp; Play (Same Device)
-          </button>
-          <div class="chess-training-row hidden" id="chessTrainingRow">
-            <button type="button" class="btn btn-training" id="btnOpenPuzzles">
-              <span class="btn-icon" data-icon="puzzle"></span> Solve Puzzles
-            </button>
-            <button type="button" class="btn btn-training" id="btnOpenAnalyzer">
-              <span class="btn-icon" data-icon="chart"></span> Game Analyzer
-            </button>
-          </div>
-        </div>
-
-        <!-- AI Engine Options -->
-        <div id="botSection" class="join-section hidden">
-          <div id="botCountRow" class="sub-option-group">
-            <span class="sub-label">Opponents</span>
-            <div class="pill-group" id="botCountPicker">
-              <button type="button" class="pill-btn active" data-bots="1">1 Bot</button>
-              <button type="button" class="pill-btn" data-bots="2">2 Bots</button>
-              <button type="button" class="pill-btn" data-bots="3">3 Bots</button>
+      <div class="welcome-card hub-card">
+        <div class="hub-header">
+          <div class="hub-brand">
+            <div class="logo-crest" data-icon="crown"></div>
+            <div class="hub-brand-text">
+              <h1 class="logo-title">ROYALE<span class="logo-accent">SUITE</span></h1>
+              <p class="logo-subtitle">Enterprise Tabletop Arena &bull; Ludo, Snakes &amp; Chess</p>
             </div>
           </div>
-          <div class="sub-option-group">
-            <span class="sub-label">AI Difficulty</span>
-            <div class="pill-group">
-              <button type="button" class="pill-btn btn-bot-diff" data-diff="easy">Casual</button>
-              <button type="button" class="pill-btn btn-bot-diff active" data-diff="medium">Balanced</button>
-              <button type="button" class="pill-btn btn-bot-diff" data-diff="hard">Master</button>
-            </div>
-          </div>
-          <button class="btn btn-accent" id="btnStartBot" style="width:100%;">
-            <span class="btn-icon" data-icon="play"></span> Launch AI Match
+          <button type="button" class="btn-theme-pill btn-theme-toggle" id="btnThemeToggle" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun"></span>
+            <span class="theme-label-text">Light</span>
           </button>
         </div>
 
-        <!-- Local Pass & Play Options -->
-        <div id="localSection" class="join-section hidden">
-          <div id="localColorsWrap">
-            <p class="helper-text">Select 2 to 4 token colors for this device:</p>
-            <div class="color-picker" id="localColorPicker">
-              <div class="color-opt selected" data-color="red" style="background:#DC2626;"></div>
-              <div class="color-opt selected" data-color="yellow" style="background:#EAB308;"></div>
-              <div class="color-opt" data-color="green" style="background:#16A34A;"></div>
-              <div class="color-opt" data-color="blue" style="background:#2563EB;"></div>
+        <div class="hub-grid">
+          <!-- Left Column: Game & Setup -->
+          <div class="hub-col hub-col-setup">
+            <div class="form-group">
+              <label>Select Game</label>
+              <div class="game-selector" id="gameSelector">
+                <button type="button" class="game-tab active" data-game="ludo">
+                  <span class="game-tab-icon" data-icon="gameLudo"></span>
+                  <span class="game-tab-name">Ludo</span>
+                  <span class="game-tab-meta">2–4 Players</span>
+                </button>
+                <button type="button" class="game-tab" data-game="snakes">
+                  <span class="game-tab-icon" data-icon="gameSnakes"></span>
+                  <span class="game-tab-name">Snakes</span>
+                  <span class="game-tab-meta">2–4 Players</span>
+                </button>
+                <button type="button" class="game-tab" data-game="chess">
+                  <span class="game-tab-icon" data-icon="gameChess"></span>
+                  <span class="game-tab-name">Chess</span>
+                  <span class="game-tab-meta">1v1 Strategy</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="playerName">Player Name</label>
+              <input type="text" id="playerName" placeholder="Enter name (or default Player)..." maxlength="15" autocomplete="off">
+            </div>
+
+            <!-- Color Picker (Ludo & Snakes) -->
+            <div class="form-group" id="hostColorGroup">
+              <label>Token Color</label>
+              <div class="color-picker" id="hostColorPicker">
+                <div class="color-opt selected" data-color="red" style="background:#DC2626;" title="Red"></div>
+                <div class="color-opt" data-color="yellow" style="background:#EAB308;" title="Yellow"></div>
+                <div class="color-opt" data-color="green" style="background:#16A34A;" title="Green"></div>
+                <div class="color-opt" data-color="blue" style="background:#2563EB;" title="Blue"></div>
+              </div>
+            </div>
+
+            <!-- Side Picker (Chess) -->
+            <div class="form-group hidden" id="hostSideGroup">
+              <label>Your Pieces</label>
+              <div class="side-picker three-col" id="hostSidePicker">
+                <button type="button" class="side-opt selected" data-side="w">
+                  <span class="side-swatch white"></span> White
+                </button>
+                <button type="button" class="side-opt" data-side="random">
+                  <span class="side-swatch split"></span> Random
+                </button>
+                <button type="button" class="side-opt" data-side="b">
+                  <span class="side-swatch black"></span> Black
+                </button>
+              </div>
+            </div>
+
+            <!-- Chess Training Row -->
+            <div class="chess-training-row hidden" id="chessTrainingRow">
+              <button type="button" class="btn btn-training" id="btnOpenPuzzles">
+                <span class="btn-icon" data-icon="puzzle"></span> Puzzles
+              </button>
+              <button type="button" class="btn btn-training" id="btnOpenHubLessons">
+                <span class="btn-icon" data-icon="book"></span> Lessons
+              </button>
+              <button type="button" class="btn btn-training" id="btnOpenAnalyzer">
+                <span class="btn-icon" data-icon="chart"></span> Review
+              </button>
             </div>
           </div>
-          <p id="localChessHint" class="helper-text hidden">White vs Black — pass the device after each move.</p>
-          <button class="btn btn-accent" id="btnStartLocal" style="width:100%;">
-            <span class="btn-icon" data-icon="play"></span> Start Local Match
-          </button>
-        </div>
 
-        <!-- Join Room Options -->
-        <div id="joinSection" class="join-section hidden">
-          <div class="form-group">
-            <label for="roomCodeInput">Room Code</label>
-            <input type="text" id="roomCodeInput" placeholder="e.g. A7K9P2" maxlength="6" autocomplete="off"
-                   style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:1.15rem;font-weight:700;">
+          <!-- Right Column: Play Mode & Launch -->
+          <div class="hub-col hub-col-play">
+            <div class="hub-mode-tabs" id="hubModeTabs">
+              <button type="button" class="hub-mode-tab active" data-mode="bot">
+                <span class="btn-icon" data-icon="cpu"></span><span>vs AI</span>
+              </button>
+              <button type="button" class="hub-mode-tab coach-tab hidden" id="tabModeCoach" data-mode="coach">
+                <span class="btn-icon" data-icon="graduation"></span><span>Coach</span>
+              </button>
+              <button type="button" class="hub-mode-tab" data-mode="online">
+                <span class="btn-icon" data-icon="plus"></span><span>Online</span>
+              </button>
+              <button type="button" class="hub-mode-tab" data-mode="local">
+                <span class="btn-icon" data-icon="users"></span><span>Local</span>
+              </button>
+            </div>
+
+            <div class="hub-mode-panels">
+              <!-- AI Engine Options -->
+              <div id="botSection" class="hub-panel">
+                <div id="botCountRow" class="sub-option-group">
+                  <span class="sub-label">Opponents</span>
+                  <div class="pill-group" id="botCountPicker">
+                    <button type="button" class="pill-btn active" data-bots="1">1 Bot</button>
+                    <button type="button" class="pill-btn" data-bots="2">2 Bots</button>
+                    <button type="button" class="pill-btn" data-bots="3">3 Bots</button>
+                  </div>
+                </div>
+                <div class="sub-option-group">
+                  <span class="sub-label">AI Difficulty</span>
+                  <div class="pill-group">
+                    <button type="button" class="pill-btn btn-bot-diff" data-diff="easy">Casual</button>
+                    <button type="button" class="pill-btn btn-bot-diff active" data-diff="medium">Balanced</button>
+                    <button type="button" class="pill-btn btn-bot-diff" data-diff="hard">Master</button>
+                  </div>
+                </div>
+                <p class="helper-text subtle" id="botModeSummary">Instant single-player match against server AI.</p>
+                <button type="button" class="btn btn-accent hub-start-btn" id="btnStartBot">
+                  <span class="btn-icon" data-icon="play"></span> Launch AI Match
+                </button>
+              </div>
+
+              <!-- Play Coach (Chess.com style tiers) -->
+              <div id="coachSection" class="hub-panel coach-hub-section hidden">
+                <div class="coach-hub-bubble-row">
+                  <div class="coach-avatar-circle" data-icon="graduation"></div>
+                  <div class="coach-speech-bubble">
+                    Pick a rating tier — I'll play at that strength and coach every move!
+                  </div>
+                </div>
+                <div class="coach-tier-list" id="coachTierPicker">
+                  <button type="button" class="coach-tier-btn" data-elo="600"><span>Beginner</span><strong>600</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="900"><span>Interm. I</span><strong>900</strong></button>
+                  <button type="button" class="coach-tier-btn active" data-elo="1200"><span>Interm. II</span><strong>1200</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="1600"><span>Advanced</span><strong>1600</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="2000"><span>Expert</span><strong>2000</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="2400"><span>Master</span><strong>2400</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="2800"><span>Grandmaster</span><strong>2800</strong></button>
+                  <button type="button" class="coach-tier-btn" data-elo="3200"><span>Maximum</span><strong>3200</strong></button>
+                </div>
+                <button type="button" class="btn btn-chess-green hub-start-btn" id="btnStartCoach">
+                  <span class="btn-icon" data-icon="play"></span> Play Coach
+                </button>
+              </div>
+
+              <!-- Online Multiplayer (Create / Join Room) -->
+              <div id="onlineSection" class="hub-panel hidden">
+                <button type="button" class="btn btn-primary" id="btnCreateRoom" style="width:100%;">
+                  <span class="btn-icon" data-icon="plus"></span> Create Private Room
+                </button>
+                <div class="online-divider"><span>OR JOIN A FRIEND</span></div>
+                <div class="join-inline-row">
+                  <input type="text" id="roomCodeInput" placeholder="ROOM CODE" maxlength="6" autocomplete="off"
+                         class="room-code-inline-input">
+                  <button type="button" class="btn btn-accent" id="btnJoinRoom">
+                    <span class="btn-icon" data-icon="login"></span> Join
+                  </button>
+                </div>
+                <p class="helper-text subtle">Share the generated 6-character code or invite link.</p>
+              </div>
+
+              <!-- Local Pass & Play Options -->
+              <div id="localSection" class="hub-panel hidden">
+                <div id="localColorsWrap">
+                  <p class="helper-text">Select 2 to 4 token colors for this device:</p>
+                  <div class="color-picker" id="localColorPicker">
+                    <div class="color-opt selected" data-color="red" style="background:#DC2626;"></div>
+                    <div class="color-opt selected" data-color="yellow" style="background:#EAB308;"></div>
+                    <div class="color-opt" data-color="green" style="background:#16A34A;"></div>
+                    <div class="color-opt" data-color="blue" style="background:#2563EB;"></div>
+                  </div>
+                </div>
+                <p id="localChessHint" class="helper-text hidden">White vs Black &mdash; pass the device after each move.</p>
+                <button type="button" class="btn btn-accent hub-start-btn" id="btnStartLocal">
+                  <span class="btn-icon" data-icon="play"></span> Start Local Match
+                </button>
+              </div>
+            </div>
           </div>
-          <button class="btn btn-accent" id="btnJoinRoom" style="width:100%;">
-            <span class="btn-icon" data-icon="login"></span> Enter Room
-          </button>
         </div>
 
         <p class="error-msg hidden" id="welcomeError"></p>
-        <p class="credit">Engineered by <strong>Raj Poddar</strong> &bull; Royale Suite v3</p>
+        <div class="hub-footer">
+          <p class="credit">Engineered by <strong>Raj Poddar</strong> &bull; Royale Suite v3</p>
+        </div>
       </div>
     </div>
   </div>
@@ -164,9 +216,14 @@
   <div id="screen-lobby" class="screen">
     <div class="lobby-container">
       <div class="lobby-card">
-        <div class="lobby-badge" id="lobbyGameBadge">
-          <span data-icon="gameLudo"></span>
-          <span>Ludo Royale</span>
+        <div class="lobby-card-top">
+          <div class="lobby-badge" id="lobbyGameBadge">
+            <span data-icon="gameLudo"></span>
+            <span>Ludo Royale</span>
+          </div>
+          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun"></span>
+          </button>
         </div>
         <h2 class="lobby-title">Match Lobby</h2>
         <div class="room-code-box">
@@ -203,6 +260,9 @@
           <button class="btn-action" id="btnBack" title="Lobby" data-icon="back"></button>
           <button class="btn-action" id="btnRefresh" title="Reconnect / Refresh" data-icon="refresh"></button>
           <button class="btn-action" id="btnLogout" title="Exit Match" data-icon="logout"></button>
+          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun"></span>
+          </button>
         </div>
         <div class="game-mode-pill" id="gameModePill">
           <span id="gameModePillIcon" data-icon="gameLudo"></span>
@@ -237,52 +297,88 @@
           </div>
         </div>
 
-        <!-- Chess Arena Wrapper -->
+        <!-- Chess Arena Wrapper (Chess.com Replica Layout) -->
         <div class="chess-arena hidden" id="chessArena">
           <div class="chess-board-shell">
-            <div class="chess-captured-bar top">
-              <span class="cap-side-label">White Captures</span>
-              <div class="cap-pieces" id="chessCapByWhite"></div>
+            <div class="chess-player-banner top" id="chessTopCard">
+              <div class="banner-left">
+                <div class="player-banner-avatar" id="chessTopAvatar"></div>
+                <span class="banner-name" id="chessTopName">Opponent</span>
+                <span class="banner-elo" id="chessTopElo"></span>
+              </div>
+              <div class="cap-pieces" id="chessTopCaps"></div>
             </div>
-            <div class="chess-board-stage">
-              <div class="chess-board-grid" id="chessBoardEl"></div>
-              <svg class="chess-arrow-overlay" id="chessArrowOverlay" viewBox="0 0 800 800"></svg>
+
+            <div class="chess-board-row">
+              <div class="chess-vert-eval" id="chessVertEvalBar" title="Position Evaluation">
+                <span class="vert-eval-score" id="chessEvalVertLabel">0.0</span>
+                <div class="vert-eval-fill" id="chessEvalFill" style="height:50%;"></div>
+              </div>
+              <div class="chess-board-stage">
+                <div class="chess-board-grid theme-green" id="chessBoardEl"></div>
+                <svg class="chess-arrow-overlay" id="chessArrowOverlay" viewBox="0 0 800 800"></svg>
+              </div>
             </div>
-            <div class="chess-captured-bar bottom">
-              <span class="cap-side-label">Black Captures</span>
-              <div class="cap-pieces" id="chessCapByBlack"></div>
+
+            <div class="chess-player-banner bottom" id="chessBotCard">
+              <div class="banner-left">
+                <div class="player-banner-avatar" id="chessBotAvatar"></div>
+                <span class="banner-name" id="chessBotName">You</span>
+                <span class="banner-elo" id="chessBotElo"></span>
+              </div>
+              <div class="cap-pieces" id="chessBotCaps"></div>
             </div>
           </div>
+
           <div class="chess-sidebar">
             <div class="chess-eval-box">
               <div class="chess-eval-head">
                 <span class="chess-opening-pill" id="chessOpeningName">Starting Position</span>
                 <span class="chess-eval-score" id="chessEvalLabel">0.0</span>
               </div>
-              <div class="chess-eval-track">
-                <div class="chess-eval-fill" id="chessEvalFill" style="width:50%;"></div>
+              <div class="chess-theme-switcher" id="chessThemePicker" title="Board Style">
+                <span class="theme-label">Board</span>
+                <div class="theme-pills">
+                  <button type="button" class="theme-dot-btn active" data-theme="green" title="Tournament Green"><span class="swatch-green"></span>Green</button>
+                  <button type="button" class="theme-dot-btn" data-theme="walnut" title="Classic Wood"><span class="swatch-walnut"></span>Wood</button>
+                  <button type="button" class="theme-dot-btn" data-theme="slate" title="Obsidian"><span class="swatch-slate"></span>Slate</button>
+                </div>
               </div>
             </div>
+
             <div class="chess-coach-box">
               <div class="chess-coach-head">
-                <span class="coach-title"><span data-icon="graduation"></span> Pro Coach</span>
-                <button type="button" class="btn-coach-academy" id="btnChessAcademy">Lessons</button>
+                <span class="coach-title"><span data-icon="graduation"></span> Coach David</span>
+                <div class="coach-head-actions">
+                  <button type="button" class="btn-coach-academy active" id="btnCoachAutoTips" title="Toggle Automatic Live Coach Suggestions">Tips ON</button>
+                  <button type="button" class="btn-coach-academy" id="btnCoachVoice" title="Toggle Spoken Coach Voice">Speak OFF</button>
+                  <button type="button" class="btn-coach-academy hidden" id="btnCoachSwapSide" title="Switch White / Black with Coach">Swap</button>
+                  <button type="button" class="btn-coach-academy" id="btnChessAcademy">Lessons</button>
+                </div>
               </div>
-              <div class="chess-coach-feedback" id="chessCoachFeedback">
-                <p class="coach-tip muted">Control the center (e4, d4, e5, d5), develop Knights &amp; Bishops early, and castle your King to safety.</p>
+              <div class="coach-hub-bubble-row compact">
+                <div class="coach-avatar-circle sm" data-icon="graduation"></div>
+                <div class="coach-speech-bubble compact" id="chessCoachFeedback">
+                  <p class="coach-speech-text">Welcome! Let's play a game and I'll teach you strategy along the way.</p>
+                </div>
               </div>
+              <div class="chess-coach-plan hidden" id="chessCoachPlanBox"></div>
               <div class="chess-practice-bar" id="chessPracticeBar">
                 <button type="button" class="btn-coach-tool" id="btnChessHint" title="Best Move Hint">
                   <span data-icon="lightbulb"></span><span>Hint</span>
                 </button>
-                <button type="button" class="btn-coach-tool" id="btnChessUndo" title="Take Back Move">
-                  <span data-icon="undo"></span><span>Undo</span>
+                <button type="button" class="btn-coach-tool" id="btnChessUndo" title="Reverse / Undo Last Move">
+                  <span data-icon="undo"></span><span>Reverse</span>
+                </button>
+                <button type="button" class="btn-coach-tool" id="btnChessRedo" title="Step Forward (Redo Move)">
+                  <span data-icon="chevNext"></span><span>Redo</span>
                 </button>
                 <button type="button" class="btn-coach-tool" id="btnChessThreats" title="Show Hanging Pieces">
                   <span data-icon="eye"></span><span>Vision</span>
                 </button>
               </div>
             </div>
+
             <div class="chess-sidebar-header">Move Notation</div>
             <div class="chess-move-log" id="chessMoveLog">
               <div class="chess-move-empty">Opening move awaits...</div>
@@ -430,6 +526,9 @@
       <div class="game-topbar">
         <div class="game-actions">
           <button class="btn-action" id="btnPuzzleBack" title="Back to Hub" data-icon="back"></button>
+          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun"></span>
+          </button>
         </div>
         <div class="game-mode-pill">
           <span data-icon="puzzle"></span>
@@ -452,7 +551,7 @@
           <div class="chess-board-shell">
             <div class="puzzle-turn-banner" id="puzzleTurnBanner">White to move — Find the best move</div>
             <div class="chess-board-stage">
-              <div class="chess-board-grid" id="puzzleBoardEl"></div>
+              <div class="chess-board-grid theme-green" id="puzzleBoardEl"></div>
               <svg class="chess-arrow-overlay" id="puzzleArrowOverlay" viewBox="0 0 800 800"></svg>
             </div>
           </div>
@@ -509,6 +608,9 @@
         <div class="game-actions">
           <button class="btn-action" id="btnAnalyzerBack" title="Back to Hub" data-icon="back"></button>
           <button class="btn-action" id="btnAnalyzerFlip" title="Flip Board" data-icon="flip"></button>
+          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun"></span>
+          </button>
         </div>
         <div class="game-mode-pill">
           <span data-icon="chart"></span>
@@ -528,9 +630,15 @@
               <span class="cap-side-label">White Captures</span>
               <div class="cap-pieces" id="reviewCapByWhite"></div>
             </div>
-            <div class="chess-board-stage">
-              <div class="chess-board-grid" id="reviewBoardEl"></div>
-              <svg class="chess-arrow-overlay" id="reviewArrowOverlay" viewBox="0 0 800 800"></svg>
+            <div class="chess-board-row">
+              <div class="chess-vert-eval" id="reviewVertEvalBar" title="Position Evaluation">
+                <span class="vert-eval-score" id="reviewVertEvalLabel">0.0</span>
+                <div class="vert-eval-fill" id="reviewVertEvalFill" style="height:50%;"></div>
+              </div>
+              <div class="chess-board-stage">
+                <div class="chess-board-grid theme-green" id="reviewBoardEl"></div>
+                <svg class="chess-arrow-overlay" id="reviewArrowOverlay" viewBox="0 0 800 800"></svg>
+              </div>
             </div>
             <div class="chess-captured-bar bottom">
               <span class="cap-side-label">Black Captures</span>
@@ -560,8 +668,11 @@
               </div>
 
               <div class="chess-coach-box">
-                <div class="chess-coach-feedback" id="reviewMoveFeedback">
-                  <p class="coach-tip muted">Use arrows below or click any move to inspect accuracy &amp; best moves.</p>
+                <div class="coach-hub-bubble-row compact">
+                  <div class="coach-avatar-circle sm" data-icon="graduation"></div>
+                  <div class="coach-speech-bubble compact" id="reviewMoveFeedback">
+                    <p class="coach-speech-text">Step through each move below or click the eval graph to review mistakes and best moves.</p>
+                  </div>
                 </div>
                 <div class="review-counts-row" id="reviewCountsRow"></div>
               </div>

@@ -15,6 +15,40 @@ function hydrateIcons(root = document) {
 }
 hydrateIcons();
 
+// ─── LIGHT / DARK UI THEME ENGINE ─────────────────────────
+function applyUiTheme(theme) {
+  const mode = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', mode);
+  try { localStorage.setItem('royale_ui_theme', mode); } catch (e) {}
+
+  const nextIcon = mode === 'light' ? 'moon' : 'sun';
+  const nextLabel = mode === 'light' ? 'Dark' : 'Light';
+  const nextTitle = mode === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+
+  document.querySelectorAll('.btn-theme-toggle').forEach(btn => {
+    btn.title = nextTitle;
+    const slot = btn.querySelector('.theme-ico-slot') || btn;
+    slot.setAttribute('data-icon', nextIcon);
+    if (window.RoyaleIcons?.[nextIcon]) slot.innerHTML = window.RoyaleIcons[nextIcon];
+    const lbl = btn.querySelector('.theme-label-text');
+    if (lbl) lbl.textContent = nextLabel;
+  });
+}
+
+function toggleUiTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyUiTheme(current === 'light' ? 'dark' : 'light');
+}
+
+document.querySelectorAll('.btn-theme-toggle').forEach(btn => {
+  btn.addEventListener('click', toggleUiTheme);
+});
+try {
+  applyUiTheme(localStorage.getItem('royale_ui_theme') || 'dark');
+} catch (e) {
+  applyUiTheme('dark');
+}
+
 // ═══════════════════════════════════════════════════════════
 // 0. SOUND EFFECTS ENGINE (Web Audio API)
 // ═══════════════════════════════════════════════════════════
@@ -97,13 +131,40 @@ const SFX = {
     this.init();
     [660, 560, 460, 360, 260, 180].forEach((f, i) => setTimeout(() => this.tone(f, 0.1, 'triangle', 0.11), i * 65));
   },
-  chessWoodTap(startFreq = 210, endFreq = 95, dur = 0.055, vol = 0.22) {
+  _noiseBuffer: null,
+  playNoiseSnap(freq = 1200, q = 2.2, dur = 0.025, vol = 0.22) {
+    if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+    try {
+      if (!this._noiseBuffer) {
+        const len = Math.floor(this.ctx.sampleRate * 0.06);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        this._noiseBuffer = buf;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start();
+    } catch (e) {}
+  },
+  chessWoodTap(startFreq = 290, endFreq = 125, dur = 0.044, vol = 0.24, snapFreq = 2350) {
     if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime;
+      // Primary hardwood resonance
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(startFreq, now);
       osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
       gain.gain.setValueAtTime(vol, now);
@@ -113,51 +174,63 @@ const SFX = {
       osc.start(now);
       osc.stop(now + dur);
 
-      // Soft high-mid wooden click transient
-      const clickOsc = this.ctx.createOscillator();
-      const clickGain = this.ctx.createGain();
-      clickOsc.type = 'triangle';
-      clickOsc.frequency.setValueAtTime(startFreq * 2.6, now);
-      clickOsc.frequency.exponentialRampToValueAtTime(endFreq * 1.4, now + 0.018);
-      clickGain.gain.setValueAtTime(vol * 0.35, now);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
-      clickOsc.connect(clickGain);
-      clickGain.connect(this.ctx.destination);
-      clickOsc.start(now);
-      clickOsc.stop(now + 0.02);
+      // Secondary upper wood knock overtone
+      const osc2 = this.ctx.createOscillator();
+      const gain2 = this.ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(startFreq * 1.9, now);
+      osc2.frequency.exponentialRampToValueAtTime(endFreq * 1.8, now + 0.022);
+      gain2.gain.setValueAtTime(vol * 0.42, now);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+      osc2.connect(gain2);
+      gain2.connect(this.ctx.destination);
+      osc2.start(now);
+      osc2.stop(now + 0.025);
+
+      this.playNoiseSnap(snapFreq, 3.0, 0.016, vol * 0.85);
     } catch (e) {}
   },
   chessMove() {
     this.init();
-    this.chessWoodTap(215, 92, 0.055, 0.22);
+    this.chessWoodTap(295, 128, 0.042, 0.23, 2400);
   },
   chessCapture() {
     this.init();
-    this.chessWoodTap(290, 105, 0.065, 0.26);
-    setTimeout(() => this.tone(440, 0.07, 'sine', 0.09), 28);
+    this.chessWoodTap(360, 140, 0.048, 0.28, 3050);
+    setTimeout(() => this.playNoiseSnap(1650, 2.2, 0.02, 0.2), 28);
   },
   chessCastle() {
     this.init();
-    this.chessWoodTap(205, 90, 0.05, 0.2);
-    setTimeout(() => this.chessWoodTap(240, 105, 0.05, 0.18), 95);
-    setTimeout(() => this.tone(523.25, 0.14, 'sine', 0.08), 115);
+    this.chessWoodTap(285, 124, 0.04, 0.22, 2300);
+    setTimeout(() => this.chessWoodTap(325, 136, 0.04, 0.21, 2600), 88);
   },
   chessPromote() {
     this.init();
+    this.chessWoodTap(320, 135, 0.044, 0.24, 2700);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      setTimeout(() => this.tone(f, 0.18, 'sine', 0.11), i * 75);
+      setTimeout(() => this.tone(f, 0.14, 'sine', 0.085), 40 + i * 60);
     });
   },
   chessCheck() {
     this.init();
-    this.chessWoodTap(230, 100, 0.05, 0.18);
-    setTimeout(() => this.tone(587.33, 0.18, 'sine', 0.11), 35);
-    setTimeout(() => this.tone(880, 0.24, 'sine', 0.1), 105);
+    this.chessWoodTap(315, 130, 0.044, 0.24, 2600);
+    setTimeout(() => this.tone(783.99, 0.15, 'sine', 0.08), 28);
+    setTimeout(() => this.tone(1174.66, 0.2, 'sine', 0.07), 92);
   },
   coachHint() {
     this.init();
-    this.tone(659.25, 0.14, 'sine', 0.09);
-    setTimeout(() => this.tone(987.77, 0.2, 'sine', 0.09), 90);
+    this.tone(659.25, 0.12, 'sine', 0.075);
+    setTimeout(() => this.tone(987.77, 0.17, 'sine', 0.075), 80);
+  },
+  coachPraise() {
+    this.init();
+    this.tone(587.33, 0.11, 'sine', 0.055);
+    setTimeout(() => this.tone(880, 0.16, 'sine', 0.055), 85);
+  },
+  coachAlert() {
+    this.init();
+    this.tone(369.99, 0.12, 'sine', 0.055);
+    setTimeout(() => this.tone(277.18, 0.16, 'sine', 0.055), 95);
   },
   turnChange() { this.init(); this.tone(350, 0.07, 'sine', 0.07); },
   yourTurn() {
@@ -561,6 +634,8 @@ socket.on('gameStarted', ({ gameType, gameState: gs, players, currentTurn }) => 
   } else if (GS.gameType === 'chess') {
     GS.chess = gs;
     const mySide = GS.isLocalGame ? 'w' : (GS.players[GS.myIndex]?.side || 'w');
+    GS.mySide = mySide;
+    GS.myColor = GS.players[GS.myIndex]?.color || GS.myColor;
     window.ChessBoard.resetSelection(mySide);
   }
 
@@ -693,6 +768,7 @@ socket.on('chessMoved', ({ playerIndex, move, san, isUndo, gameState: gs }) => {
   window.ChessBoard.clearHintArrow();
 
   if (isUndo) {
+    window.ChessBoard.resetSelection(null);
     SFX.turnChange();
   } else if (gs.inCheck) {
     SFX.chessCheck();
@@ -709,6 +785,19 @@ socket.on('chessMoved', ({ playerIndex, move, san, isUndo, gameState: gs }) => {
   updateGamePlayers();
   window.ChessBoard.render(GS, handleChessMove);
   updateChessTurnMessage();
+
+  if (isUndo && window._pendingCoachFix) {
+    const fix = window._pendingCoachFix;
+    window._pendingCoachFix = null;
+    if (fix.from && fix.to) {
+      window.ChessBoard.setHintArrow(fix.from, fix.to, 'rgba(115, 165, 58, 0.92)');
+      window.ChessBoard.speakCoachText?.(`fix-${Date.now()}`, `Let's try ${fix.san} instead.`);
+    }
+  } else if (!isUndo && (GS.hasBots || GS.isLocalGame) && playerIndex === GS.myIndex && gs.coachNote) {
+    const q = gs.coachNote.quality;
+    if (q === 'Best' || q === 'Brilliant') setTimeout(() => SFX.coachPraise(), 140);
+    else if (q === 'Mistake' || q === 'Blunder') setTimeout(() => SFX.coachAlert(), 140);
+  }
 });
 
 socket.on('chessDrawOffered', ({ fromIndex, fromName }) => {
@@ -876,6 +965,29 @@ socket.on('chatMessage', ({ name, color, message }) => {
   }
 })();
 
+let selectedCoachElo = '1200';
+let selectedHubMode = 'bot';
+
+const HUB_MODE_SECTIONS = {
+  bot: 'botSection',
+  coach: 'coachSection',
+  online: 'onlineSection',
+  local: 'localSection',
+};
+
+function setHubModeTab(mode) {
+  const targetMode = HUB_MODE_SECTIONS[mode] ? mode : 'bot';
+  if (targetMode === 'coach' && selectedGameType !== 'chess') return;
+  selectedHubMode = targetMode;
+
+  document.querySelectorAll('#hubModeTabs .hub-mode-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.mode === targetMode);
+  });
+  Object.entries(HUB_MODE_SECTIONS).forEach(([key, secId]) => {
+    document.getElementById(secId)?.classList.toggle('hidden', key !== targetMode);
+  });
+}
+
 function syncHubForGameType() {
   const isChess = selectedGameType === 'chess';
   document.getElementById('hostColorGroup').classList.toggle('hidden', isChess);
@@ -884,7 +996,22 @@ function syncHubForGameType() {
   document.getElementById('localColorsWrap').classList.toggle('hidden', isChess);
   document.getElementById('localChessHint').classList.toggle('hidden', !isChess);
   document.getElementById('chessTrainingRow')?.classList.toggle('hidden', !isChess);
+  document.getElementById('tabModeCoach')?.classList.toggle('hidden', !isChess);
+
+  const summary = document.getElementById('botModeSummary');
+  if (summary) {
+    summary.textContent = isChess
+      ? 'Challenge the server Chess AI engine (1v1).'
+      : 'Instant single-player match against server bots.';
+  }
+  if (!isChess && selectedHubMode === 'coach') setHubModeTab('bot');
 }
+
+document.querySelectorAll('#hubModeTabs .hub-mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => setHubModeTab(tab.dataset.mode));
+});
+syncHubForGameType();
+setHubModeTab('bot');
 
 window.showToast = showToast;
 window.ChessStudio?.bindEvents(socket, showScreen);
@@ -892,6 +1019,12 @@ window.ChessStudio?.bindEvents(socket, showScreen);
 document.getElementById('btnOpenPuzzles')?.addEventListener('click', () => {
   SFX.init();
   window.ChessStudio?.openPuzzles(socket, showScreen);
+});
+
+document.getElementById('btnOpenHubLessons')?.addEventListener('click', () => {
+  SFX.init();
+  renderAcademyTopic('openings');
+  document.getElementById('academyModal')?.classList.remove('hidden');
 });
 
 document.getElementById('btnOpenAnalyzer')?.addEventListener('click', () => {
@@ -953,22 +1086,45 @@ document.querySelectorAll('.btn-bot-diff').forEach(btn => {
   });
 });
 
-function toggleSubSection(showId) {
-  ['joinSection', 'botSection', 'localSection'].forEach(id => {
-    const el = document.getElementById(id);
-    if (id === showId) el.classList.toggle('hidden');
-    else el.classList.add('hidden');
+document.querySelectorAll('#coachTierPicker .coach-tier-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#coachTierPicker .coach-tier-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedCoachElo = btn.dataset.elo || '1200';
   });
-}
-
-document.getElementById('btnShowJoin').addEventListener('click', () => {
-  toggleSubSection('joinSection');
-  if (!document.getElementById('joinSection').classList.contains('hidden')) {
-    document.getElementById('roomCodeInput').focus();
-  }
 });
-document.getElementById('btnShowBot').addEventListener('click', () => toggleSubSection('botSection'));
-document.getElementById('btnShowLocal').addEventListener('click', () => toggleSubSection('localSection'));
+
+document.getElementById('btnStartCoach')?.addEventListener('click', () => {
+  SFX.init();
+  const name = document.getElementById('playerName').value.trim() || 'Player';
+  const { hostColor, hostSide } = getHostSelections();
+
+  GS.myName = name;
+  GS.isHost = true;
+  GS.isLocalGame = false;
+  GS.hasBots = true;
+
+  socket.emit('createBotGame', {
+    playerName: name,
+    botCount: 1,
+    difficulty: selectedCoachElo,
+    hostColor,
+    hostSide,
+    gameType: 'chess',
+    isCoachMode: true,
+    playerId,
+  }, (r) => {
+    if (r.success) {
+      GS.gameType = r.gameType;
+      GS.myIndex = r.playerIndex;
+      GS.myColor = r.color;
+      GS.mySide = r.side;
+      GS.roomCode = r.roomCode;
+      GS.players = r.players;
+      saveSession();
+    } else showError(r.error || 'Failed to start Coach match.');
+  });
+});
 
 function getHostSelections() {
   const hostColorEl = document.querySelector('#hostColorPicker .color-opt.selected');
@@ -981,8 +1137,7 @@ function getHostSelections() {
 
 document.getElementById('btnCreateRoom').addEventListener('click', () => {
   SFX.init();
-  const name = document.getElementById('playerName').value.trim();
-  if (!name) return showError('Enter your player name first.');
+  const name = document.getElementById('playerName').value.trim() || 'Player';
   const { hostColor, hostSide } = getHostSelections();
 
   GS.myName = name;
@@ -1012,10 +1167,9 @@ document.getElementById('btnCreateRoom').addEventListener('click', () => {
 
 document.getElementById('btnJoinRoom').addEventListener('click', () => {
   SFX.init();
-  const name = document.getElementById('playerName').value.trim();
+  const name = document.getElementById('playerName').value.trim() || 'Guest';
   const code = document.getElementById('roomCodeInput').value.trim();
-  if (!name) return showError('Enter your player name first.');
-  if (!code || code.length < 4) return showError('Enter a valid room code.');
+  if (!code || code.length < 4) return showError('Enter a valid 4+ character room code.');
 
   GS.myName = name;
   GS.isHost = false;
@@ -1104,7 +1258,15 @@ document.getElementById('btnStartLocal').addEventListener('click', () => {
 });
 
 document.getElementById('playerName').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') document.getElementById('btnCreateRoom').click();
+  if (e.key !== 'Enter') return;
+  const startId = selectedHubMode === 'coach'
+    ? 'btnStartCoach'
+    : selectedHubMode === 'online'
+      ? 'btnCreateRoom'
+      : selectedHubMode === 'local'
+        ? 'btnStartLocal'
+        : 'btnStartBot';
+  document.getElementById(startId)?.click();
 });
 document.getElementById('roomCodeInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') document.getElementById('btnJoinRoom').click();
@@ -1205,6 +1367,10 @@ function initGameScreen() {
   } else if (GS.gameType === 'chess') {
     updateBoardFrameColor(null);
     updateGamePlayers();
+    const activeTheme = window.ChessBoard.getTheme();
+    document.querySelectorAll('#chessThemePicker .theme-dot-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.theme === activeTheme);
+    });
     window.ChessBoard.render(GS, handleChessMove);
     updateChessTurnMessage();
     return;
@@ -1453,6 +1619,7 @@ document.getElementById('btnChessHint')?.addEventListener('click', () => {
     const { from, to, san, reason } = r.hint;
     SFX.coachHint();
     window.ChessBoard.setHintArrow(from, to);
+    window.ChessBoard.speakCoachText?.(`hint-${san}-${GS.chess?.moveHistory?.length || 0}`, reason);
     const coachEl = document.getElementById('chessCoachFeedback');
     if (coachEl) {
       coachEl.innerHTML = `
@@ -1460,9 +1627,18 @@ document.getElementById('btnChessHint')?.addEventListener('click', () => {
           <span class="coach-quality hint">Hint</span>
           <span class="coach-san">${san}</span>
         </div>
-        <p class="coach-tip">${reason}</p>
+        <p class="coach-speech-text">${reason}</p>
       `;
     }
+  });
+});
+
+document.querySelectorAll('#chessThemePicker .theme-dot-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const theme = window.ChessBoard.setTheme(btn.dataset.theme);
+    document.querySelectorAll('#chessThemePicker .theme-dot-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.theme === theme);
+    });
   });
 });
 
@@ -1470,7 +1646,29 @@ document.getElementById('btnChessUndo')?.addEventListener('click', () => {
   if (GS.gameType !== 'chess') return;
   SFX.init();
   socket.emit('chessUndo', null, (r) => {
-    if (!r?.success) showToast(r?.error || 'Cannot undo');
+    if (!r?.success) showToast(r?.error || 'Cannot reverse move');
+  });
+});
+
+document.getElementById('btnChessRedo')?.addEventListener('click', () => {
+  if (GS.gameType !== 'chess') return;
+  SFX.init();
+  socket.emit('chessRedo', null, (r) => {
+    if (!r?.success) showToast(r?.error || 'Nothing to redo');
+  });
+});
+
+document.getElementById('btnCoachSwapSide')?.addEventListener('click', () => {
+  if (GS.gameType !== 'chess' || !GS.hasBots || GS.isLocalGame) return;
+  SFX.init();
+  socket.emit('chessSwapSide', null, (r) => {
+    if (r?.success) {
+      GS.mySide = r.side;
+      saveSession();
+      showToast(`Switched to ${r.side === 'w' ? 'White' : 'Black'}`);
+    } else if (r?.error) {
+      showToast(r.error);
+    }
   });
 });
 
@@ -1479,6 +1677,18 @@ document.getElementById('btnChessThreats')?.addEventListener('click', (e) => {
   const active = window.ChessBoard.toggleThreats(GS, handleChessMove);
   e.currentTarget.classList.toggle('active', active);
   showToast(active ? 'Threat Vision ON (dashed rings = undefended pieces)' : 'Threat Vision OFF');
+});
+
+document.getElementById('btnCoachAutoTips')?.addEventListener('click', () => {
+  if (GS.gameType !== 'chess') return;
+  const on = window.ChessBoard.toggleAutoSuggest(GS, handleChessMove);
+  showToast(on ? 'Automatic Coach Suggestions ON' : 'Automatic Coach Suggestions OFF');
+});
+
+document.getElementById('btnCoachVoice')?.addEventListener('click', () => {
+  if (GS.gameType !== 'chess') return;
+  const on = window.ChessBoard.toggleCoachVoice(GS);
+  showToast(on ? 'Coach David Voice ON' : 'Coach David Voice OFF');
 });
 
 const ACADEMY_LESSONS = {

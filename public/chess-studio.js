@@ -41,44 +41,30 @@ window.ChessStudio = (function () {
     if (el) el.textContent = String(puzzleStreak);
   }
 
-  function drawOverlayArrow(svgId, from, to, flipped, color = 'rgba(245, 158, 11, 0.9)') {
+  function drawOverlayArrow(svgId, from, to, flipped, color = 'rgba(115, 165, 58, 0.88)') {
     const svg = document.getElementById(svgId);
     if (!svg) return;
     if (!from || !to) {
       svg.innerHTML = '';
       return;
     }
-    const toPt = ([r, c]) => {
-      const vr = flipped ? 7 - r : r;
-      const vc = flipped ? 7 - c : c;
-      return [vc * 100 + 50, vr * 100 + 50];
-    };
-    const [x1, y1] = toPt(from);
-    const [x2, y2] = toPt(to);
-    const dx = x2 - x1, dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const endX = x2 - (dx / len) * 18;
-    const endY = y2 - (dy / len) * 18;
-    const mid = `arr-${svgId}`;
-
-    svg.innerHTML = `
-      <defs>
-        <marker id="${mid}" markerWidth="6" markerHeight="6" refX="3.5" refY="3" orient="auto">
-          <polygon points="0 0, 6 3, 0 6" fill="${color}"/>
-        </marker>
-      </defs>
-      <circle cx="${x1}" cy="${y1}" r="18" fill="${color.replace(/[\d.]+\)$/, '0.24)')}"/>
-      <line x1="${x1}" y1="${y1}" x2="${endX}" y2="${endY}"
-            stroke="${color}" stroke-width="14" stroke-linecap="round"
-            marker-end="url(#${mid})"/>
-    `;
+    if (window.ChessBoard?.buildBoardArrowSvg) {
+      svg.innerHTML = window.ChessBoard.buildBoardArrowSvg(from, to, flipped, color);
+      return;
+    }
+    svg.innerHTML = '';
   }
 
   function renderGenericBoard(containerId, state, opts = {}) {
     const container = document.getElementById(containerId);
     if (!container || !state) return;
-    const { board, lastMove, inCheck, legalMoves = [] } = state;
-    const { flipped = false, selected = null, onSquareClick = null } = opts;
+
+    const theme = window.ChessBoard?.getTheme?.() || 'green';
+    container.classList.remove('theme-green', 'theme-walnut', 'theme-slate');
+    container.classList.add('theme-' + theme);
+
+    const { board, lastMove, inCheck, legalMoves = [], turn } = state;
+    const { flipped = false, selected = null, onSquareClick = null, onDragDrop = null, slideMove = false } = opts;
 
     const legalFromSel = selected
       ? legalMoves.filter(m => m.from[0] === selected[0] && m.from[1] === selected[1])
@@ -92,9 +78,10 @@ window.ChessStudio = (function () {
         const isLight = (r + c) % 2 === 0;
         const piece = board[r][c];
 
-        const sq = document.createElement('button');
-        sq.type = 'button';
+        const sq = document.createElement('div');
         sq.className = `chess-sq ${isLight ? 'light' : 'dark'}`;
+        sq.dataset.r = r;
+        sq.dataset.c = c;
 
         if (lastMove && ((lastMove.from[0] === r && lastMove.from[1] === c) || (lastMove.to[0] === r && lastMove.to[1] === c))) {
           sq.classList.add('last-move');
@@ -128,12 +115,115 @@ window.ChessStudio = (function () {
           const pw = document.createElement('span');
           pw.className = 'chess-piece-wrap';
           pw.innerHTML = window.ChessBoard.pieceSVG(piece);
+
+          if (slideMove && lastMove && lastMove.to[0] === r && lastMove.to[1] === c) {
+            const fvr = flipped ? 7 - lastMove.from[0] : lastMove.from[0];
+            const fvc = flipped ? 7 - lastMove.from[1] : lastMove.from[1];
+            pw.style.transition = 'none';
+            pw.style.transform = `translate(${(fvc - vc) * 100}%, ${(fvr - vr) * 100}%)`;
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                pw.style.transition = 'transform 165ms cubic-bezier(0.22, 1, 0.36, 1)';
+                pw.style.transform = 'translate(0, 0)';
+              });
+            });
+          }
           sq.appendChild(pw);
         }
 
-        if (onSquareClick) {
+        if (onDragDrop && piece && piece[0] === turn && legalMoves.length > 0) {
+          sq.addEventListener('pointerdown', (e) => {
+            if (e.button > 0) return;
+            if (selected && targetMove) {
+              onSquareClick?.(r, c, piece, targetMove);
+              return;
+            }
+            e.preventDefault();
+            const myMoves = legalMoves.filter(m => m.from[0] === r && m.from[1] === c);
+            container.querySelectorAll('.chess-sq').forEach(cell => {
+              cell.classList.remove('selected', 'legal-dot', 'legal-capture', 'drag-over');
+              const cr = Number(cell.dataset.r), cc = Number(cell.dataset.c);
+              if (cr === r && cc === c) cell.classList.add('selected');
+              const lm = myMoves.find(m => m.to[0] === cr && m.to[1] === cc);
+              if (lm) cell.classList.add(board[cr][cc] || lm.enPassant ? 'legal-capture' : 'legal-dot');
+            });
+
+            const sx = e.clientX, sy = e.clientY;
+            let dragging = false, ghost = null;
+            const srcWrap = sq.querySelector('.chess-piece-wrap');
+            const rect = sq.getBoundingClientRect();
+
+            const resolveDropCoords = (clientX, clientY) => {
+              const under = document.elementFromPoint(clientX, clientY)?.closest?.('.chess-sq');
+              if (under && container.contains(under)) {
+                return [Number(under.dataset.r), Number(under.dataset.c)];
+              }
+              const cRect = container.getBoundingClientRect();
+              if (cRect.width > 0 && clientX >= cRect.left && clientX <= cRect.right && clientY >= cRect.top && clientY <= cRect.bottom) {
+                const vc = Math.min(7, Math.max(0, Math.floor(((clientX - cRect.left) / cRect.width) * 8)));
+                const vr = Math.min(7, Math.max(0, Math.floor(((clientY - cRect.top) / cRect.height) * 8)));
+                return [flipped ? 7 - vr : vr, flipped ? 7 - vc : vc];
+              }
+              return null;
+            };
+
+            const onMove = (mv) => {
+              if (!dragging && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 6) {
+                dragging = true;
+                if (srcWrap) srcWrap.style.opacity = '0.18';
+                ghost = document.createElement('div');
+                ghost.className = 'chess-drag-ghost';
+                ghost.style.width = `${rect.width * 1.08}px`;
+                ghost.style.height = `${rect.height * 1.08}px`;
+                ghost.innerHTML = window.ChessBoard.pieceSVG(piece);
+                document.body.appendChild(ghost);
+              }
+              if (dragging && ghost) {
+                ghost.style.left = `${mv.clientX}px`;
+                ghost.style.top = `${mv.clientY}px`;
+                container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
+                const coords = resolveDropCoords(mv.clientX, mv.clientY);
+                if (coords) {
+                  const [tr, tc] = coords;
+                  if (myMoves.some(m => m.to[0] === tr && m.to[1] === tc)) {
+                    const targetEl = container.querySelector(`.chess-sq[data-r="${tr}"][data-c="${tc}"]`);
+                    if (targetEl) targetEl.classList.add('drag-over');
+                  }
+                }
+              }
+            };
+
+            const onUp = (up) => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+              container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
+              if (ghost) ghost.remove();
+              if (srcWrap) srcWrap.style.opacity = '1';
+
+              if (dragging) {
+                const coords = resolveDropCoords(up.clientX, up.clientY);
+                if (coords) {
+                  const [tr, tc] = coords;
+                  const dropMove = myMoves.find(m => m.to[0] === tr && m.to[1] === tc);
+                  if (dropMove) {
+                    onDragDrop([r, c], [tr, tc], dropMove);
+                    return;
+                  }
+                }
+                onSquareClick?.(r, c, piece, null, true);
+              } else {
+                onSquareClick?.(r, c, piece, targetMove, false);
+              }
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          });
+        } else if (onSquareClick) {
           sq.addEventListener('click', () => onSquareClick(r, c, piece, targetMove));
         }
+
         container.appendChild(sq);
       }
     }
@@ -170,6 +260,63 @@ window.ChessStudio = (function () {
     renderPuzzleBoard();
   }
 
+  function attemptPuzzleMove(fromR, fromC, toR, toC, flipped) {
+    if (puzzleSolved || !currentPuzzle) return;
+    const expected = currentPuzzle.solutionMoves[puzzleStep];
+    if (!expected) return;
+
+    drawOverlayArrow('puzzleArrowOverlay', null, null, flipped);
+    const isMatch =
+      expected.from[0] === fromR &&
+      expected.from[1] === fromC &&
+      expected.to[0] === toR &&
+      expected.to[1] === toC;
+
+    if (!isMatch) {
+      puzzleSelected = null;
+      puzzleStreak = 0;
+      updateStreakUI();
+      if (!puzzleFailedOnce) {
+        puzzleFailedOnce = true;
+        setPuzzleRating(getPuzzleRating() - 10);
+      }
+      window.SFX?.noMoves();
+      document.getElementById('puzzleFeedbackBox').innerHTML = `
+        <div class="coach-badge-row"><span class="coach-quality blunder">Try Again</span></div>
+        <p class="coach-tip">Not the strongest move — check forcing checks or undefended pieces.</p>
+      `;
+      renderPuzzleBoard();
+      return;
+    }
+
+    puzzleSelected = null;
+    if (expected.checkmate) window.SFX?.chessCheck();
+    else if (expected.promotion) window.SFX?.chessPromote();
+    else if (expected.captured) window.SFX?.chessCapture();
+    else if (expected.check) window.SFX?.chessCheck();
+    else window.SFX?.chessMove();
+
+    puzzleStep++;
+    renderPuzzleBoard();
+
+    if (puzzleStep >= currentPuzzle.solutionMoves.length) {
+      finishPuzzleSolved();
+    } else {
+      setTimeout(() => {
+        if (!currentPuzzle || puzzleStep >= currentPuzzle.solutionMoves.length) return;
+        const oppMove = currentPuzzle.solutionMoves[puzzleStep];
+        if (oppMove.captured) window.SFX?.chessCapture();
+        else window.SFX?.chessMove();
+        puzzleStep++;
+        document.getElementById('puzzleFeedbackBox').innerHTML = `
+          <div class="coach-badge-row"><span class="coach-quality good">Keep Going</span><span class="coach-san">${expected.san}</span></div>
+          <p class="coach-tip">Good! Now finish the combination.</p>
+        `;
+        renderPuzzleBoard();
+      }, 420);
+    }
+  }
+
   function renderPuzzleBoard() {
     if (!currentPuzzle) return;
     const state = currentPuzzle.states[puzzleStep] || currentPuzzle.states[0];
@@ -178,70 +325,18 @@ window.ChessStudio = (function () {
     renderGenericBoard('puzzleBoardEl', state, {
       flipped,
       selected: puzzleSelected,
-      onSquareClick(r, c, piece, targetMove) {
+      slideMove: puzzleStep > 0,
+      onDragDrop(from, to) {
+        attemptPuzzleMove(from[0], from[1], to[0], to[1], flipped);
+      },
+      onSquareClick(r, c, piece, targetMove, forceSelectOnly = false) {
         if (puzzleSolved) return;
-        const expected = currentPuzzle.solutionMoves[puzzleStep];
-        if (!expected) return;
-
-        if (puzzleSelected && targetMove) {
-          drawOverlayArrow('puzzleArrowOverlay', null, null, flipped);
-          const isMatch =
-            expected.from[0] === puzzleSelected[0] &&
-            expected.from[1] === puzzleSelected[1] &&
-            expected.to[0] === r &&
-            expected.to[1] === c;
-
-          if (!isMatch) {
-            puzzleSelected = null;
-            puzzleStreak = 0;
-            updateStreakUI();
-            if (!puzzleFailedOnce) {
-              puzzleFailedOnce = true;
-              setPuzzleRating(getPuzzleRating() - 10);
-            }
-            window.SFX?.noMoves();
-            document.getElementById('puzzleFeedbackBox').innerHTML = `
-              <div class="coach-badge-row"><span class="coach-quality blunder">Try Again</span></div>
-              <p class="coach-tip">Not the strongest move — check forcing checks or undefended pieces.</p>
-            `;
-            renderPuzzleBoard();
-            return;
-          }
-
-          // Correct move!
-          puzzleSelected = null;
-          if (expected.checkmate) window.SFX?.chessCheck();
-          else if (expected.promotion) window.SFX?.chessPromote();
-          else if (expected.captured) window.SFX?.chessCapture();
-          else if (expected.check) window.SFX?.chessCheck();
-          else window.SFX?.chessMove();
-
-          puzzleStep++;
-          renderPuzzleBoard();
-
-          // Check if puzzle is complete or has forced opponent reply
-          if (puzzleStep >= currentPuzzle.solutionMoves.length) {
-            finishPuzzleSolved();
-          } else {
-            // Opponent forced reply after brief delay
-            setTimeout(() => {
-              if (!currentPuzzle || puzzleStep >= currentPuzzle.solutionMoves.length) return;
-              const oppMove = currentPuzzle.solutionMoves[puzzleStep];
-              if (oppMove.captured) window.SFX?.chessCapture();
-              else window.SFX?.chessMove();
-              puzzleStep++;
-              document.getElementById('puzzleFeedbackBox').innerHTML = `
-                <div class="coach-badge-row"><span class="coach-quality good">Keep Going</span><span class="coach-san">${expected.san}</span></div>
-                <p class="coach-tip">Good! Now finish the combination.</p>
-              `;
-              renderPuzzleBoard();
-            }, 420);
-          }
+        if (!forceSelectOnly && puzzleSelected && targetMove) {
+          attemptPuzzleMove(puzzleSelected[0], puzzleSelected[1], r, c, flipped);
           return;
         }
-
         if (piece && piece[0] === state.turn) {
-          puzzleSelected = (puzzleSelected && puzzleSelected[0] === r && puzzleSelected[1] === c) ? null : [r, c];
+          puzzleSelected = (!forceSelectOnly && puzzleSelected && puzzleSelected[0] === r && puzzleSelected[1] === c) ? null : [r, c];
           renderPuzzleBoard();
         } else if (puzzleSelected) {
           puzzleSelected = null;
@@ -398,12 +493,12 @@ window.ChessStudio = (function () {
     if (!reviewData || !reviewData.frames.length) return;
     const frame = reviewData.frames[reviewPly] || reviewData.frames[0];
 
-    renderGenericBoard('reviewBoardEl', frame, { flipped: reviewFlipped });
+    renderGenericBoard('reviewBoardEl', frame, { flipped: reviewFlipped, slideMove: reviewPly > 0 });
 
     // Best move arrow if inaccuracy / mistake / blunder
     const note = frame.coachNote;
     if (note && note.bestFrom && note.bestTo && (note.quality === 'Inaccuracy' || note.quality === 'Mistake' || note.quality === 'Blunder')) {
-      drawOverlayArrow('reviewArrowOverlay', note.bestFrom, note.bestTo, reviewFlipped, 'rgba(16, 185, 129, 0.88)');
+      drawOverlayArrow('reviewArrowOverlay', note.bestFrom, note.bestTo, reviewFlipped, 'rgba(129, 182, 76, 0.92)');
     } else {
       drawOverlayArrow('reviewArrowOverlay', null, null, reviewFlipped);
     }
@@ -427,6 +522,13 @@ window.ChessStudio = (function () {
     const evalStr = Math.abs(cp) >= 9000 ? (cp > 0 ? '+M' : '-M') : (cp > 0 ? `+${(cp / 100).toFixed(1)}` : (cp / 100).toFixed(1));
     document.getElementById('reviewEvalLabel').textContent = evalStr;
 
+    const clamped = Math.max(-900, Math.min(900, cp));
+    const whitePct = Math.round(50 + (clamped / 900) * 46);
+    const vFill = document.getElementById('reviewVertEvalFill');
+    const vLab = document.getElementById('reviewVertEvalLabel');
+    if (vFill) vFill.style.height = `${reviewFlipped ? 100 - whitePct : whitePct}%`;
+    if (vLab) vLab.textContent = evalStr;
+
     const fb = document.getElementById('reviewMoveFeedback');
     if (fb) {
       if (note) {
@@ -435,10 +537,10 @@ window.ChessStudio = (function () {
             <span class="coach-quality ${note.quality.toLowerCase()}">${note.quality}</span>
             <span class="coach-san">${frame.san}</span>
           </div>
-          <p class="coach-tip">${note.tip}</p>
+          <p class="coach-speech-text">${note.tip}</p>
         `;
       } else {
-        fb.innerHTML = `<p class="coach-tip muted">Starting position — step forward to review each move.</p>`;
+        fb.innerHTML = `<p class="coach-speech-text">Starting position — step forward to inspect every move!</p>`;
       }
     }
 
@@ -469,8 +571,13 @@ window.ChessStudio = (function () {
     const bc = reviewData.blackCounts || {};
     const countsEl = document.getElementById('reviewCountsRow');
     if (countsEl) {
+      const bestTot = (wc.Best || 0) + (bc.Best || 0) + (wc.Excellent || 0) + (bc.Excellent || 0);
+      const bookTot = (wc.Book || 0) + (bc.Book || 0);
+      const brilTot = (wc.Brilliant || 0) + (bc.Brilliant || 0);
       countsEl.innerHTML = `
-        <span class="rev-count-chip">Best: ${(wc.Best || 0) + (bc.Best || 0)}</span>
+        ${brilTot ? `<span class="rev-count-chip">Brilliant: ${brilTot}</span>` : ''}
+        ${bookTot ? `<span class="rev-count-chip">Book: ${bookTot}</span>` : ''}
+        <span class="rev-count-chip">Best: ${bestTot}</span>
         <span class="rev-count-chip">Inacc: ${(wc.Inaccuracy || 0) + (bc.Inaccuracy || 0)}</span>
         <span class="rev-count-chip">Mistake: ${(wc.Mistake || 0) + (bc.Mistake || 0)}</span>
         <span class="rev-count-chip">Blunder: ${(wc.Blunder || 0) + (bc.Blunder || 0)}</span>
