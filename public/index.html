@@ -3,87 +3,159 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Ludo Royale — Play Online with Friends</title>
-  <meta name="description" content="Play Ludo online with friends! Create a room, share the code, and enjoy real-time multiplayer Ludo.">
-  <meta name="theme-color" content="#0f172a">
+  <title>Royale Suite — Ludo, Snakes &amp; Ladders, Chess</title>
+  <meta name="description" content="Enterprise multiplayer board game suite: Ludo Royale, Snakes &amp; Ladders, and Royal Chess.">
+  <meta name="theme-color" content="#0b1120">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="/socket.io/socket.io.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <!-- ═══ SCREEN 1: WELCOME ═══ -->
+  <!-- ═══ SCREEN 1: GAME HUB / WELCOME ═══ -->
   <div id="screen-welcome" class="screen active">
     <div class="welcome-container">
       <div class="particles" id="particles"></div>
       <div class="welcome-card">
         <div class="logo">
-          <div class="logo-dice">🎲</div>
-          <h1 class="logo-title">LUDO<span class="logo-accent">ROYALE</span></h1>
-          <p class="logo-subtitle">Play with friends anywhere in the world</p>
+          <div class="logo-crest" data-icon="crown"></div>
+          <h1 class="logo-title">ROYALE<span class="logo-accent">SUITE</span></h1>
+          <p class="logo-subtitle">Enterprise Tabletop Arena &bull; Play Online or vs AI</p>
         </div>
+
+        <!-- Game Selector -->
         <div class="form-group">
-          <label for="playerName">Your Name</label>
-          <input type="text" id="playerName" placeholder="Enter your name..." maxlength="15" autocomplete="off">
+          <label>Select Game</label>
+          <div class="game-selector" id="gameSelector">
+            <button type="button" class="game-tab active" data-game="ludo">
+              <span class="game-tab-icon" data-icon="gameLudo"></span>
+              <span class="game-tab-name">Ludo</span>
+              <span class="game-tab-meta">2–4 Players</span>
+            </button>
+            <button type="button" class="game-tab" data-game="snakes">
+              <span class="game-tab-icon" data-icon="gameSnakes"></span>
+              <span class="game-tab-name">Snakes</span>
+              <span class="game-tab-meta">2–4 Players</span>
+            </button>
+            <button type="button" class="game-tab" data-game="chess">
+              <span class="game-tab-icon" data-icon="gameChess"></span>
+              <span class="game-tab-name">Chess</span>
+              <span class="game-tab-meta">1v1 Strategy</span>
+            </button>
+          </div>
         </div>
+
+        <div class="form-group">
+          <label for="playerName">Player Name</label>
+          <input type="text" id="playerName" placeholder="Enter display name..." maxlength="15" autocomplete="off">
+        </div>
+
+        <!-- Color Picker (Ludo & Snakes) -->
         <div class="form-group" id="hostColorGroup">
-          <label>Your Color (Host)</label>
+          <label>Token Color</label>
           <div class="color-picker" id="hostColorPicker">
-            <div class="color-opt selected" data-color="red" style="background:#D32F2F;"></div>
-            <div class="color-opt" data-color="yellow" style="background:#F9A825;"></div>
-            <div class="color-opt" data-color="green" style="background:#2E7D32;"></div>
-            <div class="color-opt" data-color="blue" style="background:#1565C0;"></div>
+            <div class="color-opt selected" data-color="red" style="background:#DC2626;" title="Red"></div>
+            <div class="color-opt" data-color="yellow" style="background:#EAB308;" title="Yellow"></div>
+            <div class="color-opt" data-color="green" style="background:#16A34A;" title="Green"></div>
+            <div class="color-opt" data-color="blue" style="background:#2563EB;" title="Blue"></div>
           </div>
         </div>
+
+        <!-- Side Picker (Chess) -->
+        <div class="form-group hidden" id="hostSideGroup">
+          <label>Your Pieces</label>
+          <div class="side-picker" id="hostSidePicker">
+            <button type="button" class="side-opt selected" data-side="w">
+              <span class="side-swatch white"></span> White (First Move)
+            </button>
+            <button type="button" class="side-opt" data-side="b">
+              <span class="side-swatch black"></span> Black
+            </button>
+          </div>
+        </div>
+
         <div class="welcome-buttons">
-          <button class="btn btn-primary" id="btnCreateRoom"><span class="btn-icon">✦</span> Create Room</button>
-          <button class="btn btn-secondary" id="btnShowJoin"><span class="btn-icon">→</span> Join Room</button>
+          <button class="btn btn-primary" id="btnCreateRoom">
+            <span class="btn-icon" data-icon="plus"></span> Create Room
+          </button>
+          <button class="btn btn-secondary" id="btnShowJoin">
+            <span class="btn-icon" data-icon="login"></span> Join Room
+          </button>
         </div>
 
-        <!-- Play vs Computer -->
-        <button class="btn btn-bot" id="btnShowBot" style="width:100%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 4px 20px rgba(139,92,246,0.3);">
-          <span class="btn-icon">🤖</span> Play vs Computer
-        </button>
+        <div class="mode-stack">
+          <button class="btn btn-mode-ai" id="btnShowBot">
+            <span class="btn-icon" data-icon="cpu"></span> Play vs AI Engine
+          </button>
+          <button class="btn btn-mode-local" id="btnShowLocal">
+            <span class="btn-icon" data-icon="users"></span> Pass &amp; Play (Same Device)
+          </button>
+          <div class="chess-training-row hidden" id="chessTrainingRow">
+            <button type="button" class="btn btn-training" id="btnOpenPuzzles">
+              <span class="btn-icon" data-icon="puzzle"></span> Solve Puzzles
+            </button>
+            <button type="button" class="btn btn-training" id="btnOpenAnalyzer">
+              <span class="btn-icon" data-icon="chart"></span> Game Analyzer
+            </button>
+          </div>
+        </div>
 
-        <!-- Local Multiplayer (same device) -->
-        <button class="btn" id="btnShowLocal" style="width:100%;background:linear-gradient(135deg,#0891b2,#0e7490);color:#fff;box-shadow:0 4px 20px rgba(8,145,178,0.3);">
-          <span class="btn-icon">👥</span> Local Play (Same Device)
-        </button>
-
-        <!-- Bot options -->
+        <!-- AI Engine Options -->
         <div id="botSection" class="join-section hidden">
-          <div style="display:flex;gap:8px;width:100%;">
-            <button class="btn btn-bot-diff active" data-diff="easy" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#94a3b8;font-size:0.85rem;cursor:pointer;">😊 Easy</button>
-            <button class="btn btn-bot-diff" data-diff="medium" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid rgba(251,191,36,0.3);background:rgba(251,191,36,0.1);color:#fbbf24;font-size:0.85rem;cursor:pointer;font-weight:600;">🧠 Medium</button>
-            <button class="btn btn-bot-diff" data-diff="hard" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#94a3b8;font-size:0.85rem;cursor:pointer;">🔥 Hard</button>
+          <div id="botCountRow" class="sub-option-group">
+            <span class="sub-label">Opponents</span>
+            <div class="pill-group" id="botCountPicker">
+              <button type="button" class="pill-btn active" data-bots="1">1 Bot</button>
+              <button type="button" class="pill-btn" data-bots="2">2 Bots</button>
+              <button type="button" class="pill-btn" data-bots="3">3 Bots</button>
+            </div>
           </div>
-          <button class="btn btn-accent" id="btnStartBot" style="width:100%;"><span class="btn-icon">▶</span> Start Game vs Bot</button>
+          <div class="sub-option-group">
+            <span class="sub-label">AI Difficulty</span>
+            <div class="pill-group">
+              <button type="button" class="pill-btn btn-bot-diff" data-diff="easy">Casual</button>
+              <button type="button" class="pill-btn btn-bot-diff active" data-diff="medium">Balanced</button>
+              <button type="button" class="pill-btn btn-bot-diff" data-diff="hard">Master</button>
+            </div>
+          </div>
+          <button class="btn btn-accent" id="btnStartBot" style="width:100%;">
+            <span class="btn-icon" data-icon="play"></span> Launch AI Match
+          </button>
         </div>
 
-        <!-- Local multiplayer options -->
+        <!-- Local Pass & Play Options -->
         <div id="localSection" class="join-section hidden">
-          <p style="color:var(--text-secondary);font-size:0.82rem;text-align:center;">Pass the device to take turns! Pick colors:</p>
-          <div class="color-picker" id="localColorPicker">
-            <div class="color-opt selected" data-color="red" style="background:#D32F2F;"></div>
-            <div class="color-opt selected" data-color="yellow" style="background:#F9A825;"></div>
-            <div class="color-opt" data-color="green" style="background:#2E7D32;"></div>
-            <div class="color-opt" data-color="blue" style="background:#1565C0;"></div>
+          <div id="localColorsWrap">
+            <p class="helper-text">Select 2 to 4 token colors for this device:</p>
+            <div class="color-picker" id="localColorPicker">
+              <div class="color-opt selected" data-color="red" style="background:#DC2626;"></div>
+              <div class="color-opt selected" data-color="yellow" style="background:#EAB308;"></div>
+              <div class="color-opt" data-color="green" style="background:#16A34A;"></div>
+              <div class="color-opt" data-color="blue" style="background:#2563EB;"></div>
+            </div>
           </div>
-          <p style="color:var(--text-muted);font-size:0.72rem;text-align:center;">Tap colors to toggle (2-4 players)</p>
-          <button class="btn btn-accent" id="btnStartLocal" style="width:100%;"><span class="btn-icon">▶</span> Start Local Game</button>
+          <p id="localChessHint" class="helper-text hidden">White vs Black — pass the device after each move.</p>
+          <button class="btn btn-accent" id="btnStartLocal" style="width:100%;">
+            <span class="btn-icon" data-icon="play"></span> Start Local Match
+          </button>
         </div>
+
+        <!-- Join Room Options -->
         <div id="joinSection" class="join-section hidden">
           <div class="form-group">
             <label for="roomCodeInput">Room Code</label>
-            <input type="text" id="roomCodeInput" placeholder="e.g. ABC123" maxlength="6" autocomplete="off"
-                   style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:1.2rem;">
+            <input type="text" id="roomCodeInput" placeholder="e.g. A7K9P2" maxlength="6" autocomplete="off"
+                   style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:1.15rem;font-weight:700;">
           </div>
-          <button class="btn btn-accent" id="btnJoinRoom"><span class="btn-icon">🎮</span> Join Game</button>
+          <button class="btn btn-accent" id="btnJoinRoom" style="width:100%;">
+            <span class="btn-icon" data-icon="login"></span> Enter Room
+          </button>
         </div>
+
         <p class="error-msg hidden" id="welcomeError"></p>
-        <p class="credit">Created by <strong>Raj Poddar</strong></p>
+        <p class="credit">Engineered by <strong>Raj Poddar</strong> &bull; Royale Suite v3</p>
       </div>
     </div>
   </div>
@@ -92,59 +164,60 @@
   <div id="screen-lobby" class="screen">
     <div class="lobby-container">
       <div class="lobby-card">
-        <h2 class="lobby-title">Game Lobby</h2>
+        <div class="lobby-badge" id="lobbyGameBadge">
+          <span data-icon="gameLudo"></span>
+          <span>Ludo Royale</span>
+        </div>
+        <h2 class="lobby-title">Match Lobby</h2>
         <div class="room-code-box">
-          <span class="room-code-label">Room Code</span>
+          <span class="room-code-label">Code</span>
           <div class="room-code-value" id="lobbyRoomCode">------</div>
-          <button class="btn-copy" id="btnCopyCode" title="Copy link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
-            </svg>
-          </button>
+          <button class="btn-copy" id="btnCopyCode" title="Copy Invite Link" data-icon="copy"></button>
         </div>
         <button class="btn btn-accent" id="btnShareLink" style="width:100%;">
-          <span class="btn-icon">📤</span> Share Invite Link
+          <span class="btn-icon" data-icon="share"></span> Share Invite Link
         </button>
-        <p class="lobby-info">Friends tap the link → enter name → they're in!</p>
+        <p class="lobby-info">Share the code or invite link &mdash; opponents join directly.</p>
         <div class="player-slots" id="playerSlots">
-          <div class="player-slot" data-color="red"><div class="slot-avatar red"></div><span class="slot-name">Waiting...</span></div>
-          <div class="player-slot" data-color="green"><div class="slot-avatar green"></div><span class="slot-name">Waiting...</span></div>
-          <div class="player-slot" data-color="yellow"><div class="slot-avatar yellow"></div><span class="slot-name">Waiting...</span></div>
-          <div class="player-slot" data-color="blue"><div class="slot-avatar blue"></div><span class="slot-name">Waiting...</span></div>
+          <div class="player-slot" data-slot="0"><div class="slot-avatar red"></div><span class="slot-name">Waiting...</span></div>
+          <div class="player-slot" data-slot="1"><div class="slot-avatar yellow"></div><span class="slot-name">Waiting...</span></div>
+          <div class="player-slot" data-slot="2"><div class="slot-avatar green"></div><span class="slot-name">Waiting...</span></div>
+          <div class="player-slot" data-slot="3"><div class="slot-avatar blue"></div><span class="slot-name">Waiting...</span></div>
         </div>
-        <button class="btn btn-primary btn-start hidden" id="btnStartGame"><span class="btn-icon">▶</span> Start Game</button>
-        <button class="btn btn-secondary" id="btnLobbyLogout" style="width:100%; margin-top: 10px;" onclick="try{localStorage.removeItem('ludoSession');}catch(e){} window.location.href='/';">
-          <span class="btn-icon">🚪</span> Leave Room
+        <button class="btn btn-primary btn-start hidden" id="btnStartGame">
+          <span class="btn-icon" data-icon="play"></span> Start Match
+        </button>
+        <button class="btn btn-secondary" id="btnLobbyLogout" style="width:100%;">
+          <span class="btn-icon" data-icon="logout"></span> Leave Lobby
         </button>
         <p class="lobby-status" id="lobbyStatus">Waiting for players to join...</p>
       </div>
     </div>
   </div>
 
-  <!-- ═══ SCREEN 3: GAME ═══ -->
+  <!-- ═══ SCREEN 3: GAME ARENA ═══ -->
   <div id="screen-game" class="screen">
     <div class="game-layout">
       <div class="game-topbar">
         <div class="game-actions">
-          <button class="btn-action" id="btnBack" title="Back to Lobby">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-          </button>
-          <button class="btn-action" id="btnRefresh" title="Refresh Game">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
-          </button>
-          <button class="btn-action" id="btnLogout" title="Logout">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-          </button>
+          <button class="btn-action" id="btnBack" title="Lobby" data-icon="back"></button>
+          <button class="btn-action" id="btnRefresh" title="Reconnect / Refresh" data-icon="refresh"></button>
+          <button class="btn-action" id="btnLogout" title="Exit Match" data-icon="logout"></button>
+        </div>
+        <div class="game-mode-pill" id="gameModePill">
+          <span id="gameModePillIcon" data-icon="gameLudo"></span>
+          <span id="gameModePillLabel">Ludo</span>
         </div>
         <div class="game-players" id="gamePlayers"></div>
       </div>
+
       <!-- Turn countdown bar -->
       <div class="turn-timer-bar" id="turnTimerBar">
         <div class="turn-timer-fill" id="timerFill"></div>
         <div class="turn-timer-label" id="timerLabel"></div>
       </div>
 
-      <!-- Middle area: video + board (side-by-side on desktop, stacked on mobile) -->
+      <!-- Middle area: video + active board -->
       <div class="game-middle">
         <div class="video-strip hidden" id="videoStrip">
           <div class="video-panel" id="videoSelf">
@@ -157,120 +230,382 @@
           </div>
         </div>
 
-        <div class="board-wrapper">
+        <!-- SVG Board Wrapper (Ludo & Snakes & Ladders) -->
+        <div class="board-wrapper" id="svgBoardWrapper">
           <div class="board-frame">
-            <svg id="ludoBoard" viewBox="0 0 615 615" class="ludo-board"></svg>
+            <svg id="ludoBoard" viewBox="0 0 616 616" class="ludo-board"></svg>
+          </div>
+        </div>
+
+        <!-- Chess Arena Wrapper -->
+        <div class="chess-arena hidden" id="chessArena">
+          <div class="chess-board-shell">
+            <div class="chess-captured-bar top">
+              <span class="cap-side-label">White Captures</span>
+              <div class="cap-pieces" id="chessCapByWhite"></div>
+            </div>
+            <div class="chess-board-stage">
+              <div class="chess-board-grid" id="chessBoardEl"></div>
+              <svg class="chess-arrow-overlay" id="chessArrowOverlay" viewBox="0 0 800 800"></svg>
+            </div>
+            <div class="chess-captured-bar bottom">
+              <span class="cap-side-label">Black Captures</span>
+              <div class="cap-pieces" id="chessCapByBlack"></div>
+            </div>
+          </div>
+          <div class="chess-sidebar">
+            <div class="chess-eval-box">
+              <div class="chess-eval-head">
+                <span class="chess-opening-pill" id="chessOpeningName">Starting Position</span>
+                <span class="chess-eval-score" id="chessEvalLabel">0.0</span>
+              </div>
+              <div class="chess-eval-track">
+                <div class="chess-eval-fill" id="chessEvalFill" style="width:50%;"></div>
+              </div>
+            </div>
+            <div class="chess-coach-box">
+              <div class="chess-coach-head">
+                <span class="coach-title"><span data-icon="graduation"></span> Pro Coach</span>
+                <button type="button" class="btn-coach-academy" id="btnChessAcademy">Lessons</button>
+              </div>
+              <div class="chess-coach-feedback" id="chessCoachFeedback">
+                <p class="coach-tip muted">Control the center (e4, d4, e5, d5), develop Knights &amp; Bishops early, and castle your King to safety.</p>
+              </div>
+              <div class="chess-practice-bar" id="chessPracticeBar">
+                <button type="button" class="btn-coach-tool" id="btnChessHint" title="Best Move Hint">
+                  <span data-icon="lightbulb"></span><span>Hint</span>
+                </button>
+                <button type="button" class="btn-coach-tool" id="btnChessUndo" title="Take Back Move">
+                  <span data-icon="undo"></span><span>Undo</span>
+                </button>
+                <button type="button" class="btn-coach-tool" id="btnChessThreats" title="Show Hanging Pieces">
+                  <span data-icon="eye"></span><span>Vision</span>
+                </button>
+              </div>
+            </div>
+            <div class="chess-sidebar-header">Move Notation</div>
+            <div class="chess-move-log" id="chessMoveLog">
+              <div class="chess-move-empty">Opening move awaits...</div>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- Bottom Control Bar -->
       <div class="game-controls">
-        <div class="dice-area">
+        <!-- Dice & Roll (Ludo + Snakes) -->
+        <div class="dice-area" id="diceControlsArea">
           <div class="dice-box" id="diceBox">
-            <svg id="diceSvg" width="52" height="52" viewBox="0 0 60 60">
-              <rect x="1" y="1" width="58" height="58" rx="10" fill="#FFFDF5" stroke="#8B7355" stroke-width="2"/>
-              <text x="30" y="35" text-anchor="middle" font-size="26" fill="#8B7355">?</text>
+            <svg id="diceSvg" width="48" height="48" viewBox="0 0 60 60">
+              <rect x="2" y="2" width="56" height="56" rx="12" fill="#1E293B" stroke="#D4AF37" stroke-width="2"/>
+              <circle cx="30" cy="30" r="5" fill="#D4AF37"/>
             </svg>
           </div>
           <button class="btn-roll" id="btnRollDice">ROLL DICE</button>
         </div>
+
+        <!-- Chess Action Buttons -->
+        <div class="chess-controls-area hidden" id="chessControlsArea">
+          <button class="btn-chess-act" id="btnChessFlip" title="Flip Board">
+            <span data-icon="flip"></span><span>Flip</span>
+          </button>
+          <button class="btn-chess-act" id="btnChessDraw" title="Offer Draw">
+            <span data-icon="handshake"></span><span>Draw</span>
+          </button>
+          <button class="btn-chess-act danger" id="btnChessResign" title="Resign Match">
+            <span data-icon="flag"></span><span>Resign</span>
+          </button>
+        </div>
+
         <div class="game-message" id="gameMessage">Your turn! Roll the dice.</div>
+
         <div class="control-btns">
-          <button class="btn-action" id="btnSoundToggle" title="Toggle Sound">🔊</button>
-          <button class="btn-action" id="btnHelp" title="How to Play">?</button>
-          <button class="btn-video-toggle" id="btnVideoToggle" title="Toggle Camera">📷</button>
-          <button class="btn-voice-toggle" id="btnVoiceToggle" title="Voice Chat">🎤</button>
-          <button class="btn-chat-toggle" id="btnChatToggle">💬</button>
+          <button class="btn-action" id="btnSoundToggle" title="Toggle Sound" data-icon="volumeOn"></button>
+          <button class="btn-action" id="btnHelp" title="Game Rules" data-icon="help"></button>
+          <button class="btn-action btn-video-toggle" id="btnVideoToggle" title="Toggle Camera" data-icon="video"></button>
+          <button class="btn-action btn-voice-toggle" id="btnVoiceToggle" title="Voice Chat" data-icon="mic"></button>
+          <button class="btn-action btn-chat-toggle" id="btnChatToggle" title="Match Chat" data-icon="chat"></button>
         </div>
       </div>
+
+      <!-- Match Chat Drawer -->
       <div class="chat-panel hidden" id="chatPanel">
-        <div class="chat-header"><span>Chat</span><button class="btn-close-chat" id="btnCloseChat">×</button></div>
+        <div class="chat-header">
+          <span>Match Chat</span>
+          <button class="btn-close-chat" id="btnCloseChat">&times;</button>
+        </div>
         <div class="chat-messages" id="chatMessages"></div>
         <div class="chat-input-row">
-          <input type="text" id="chatInput" placeholder="Type..." maxlength="200">
-          <button class="btn-send" id="btnSendChat">➤</button>
+          <input type="text" id="chatInput" placeholder="Send message..." maxlength="200">
+          <button class="btn-send" id="btnSendChat" data-icon="send"></button>
         </div>
         <div class="chat-emojis">
-          <button class="chat-emoji-btn" data-emoji="😂" title="Haha">😂</button>
-          <button class="chat-emoji-btn" data-emoji="🎉" title="Celebrate">🎉</button>
-          <button class="chat-emoji-btn" data-emoji="😤" title="Grr">😤</button>
-          <button class="chat-emoji-btn" data-emoji="👏" title="GG">👏</button>
-          <button class="chat-emoji-btn" data-emoji="💀" title="Got em">💀</button>
-          <button class="chat-emoji-btn" data-emoji="🎲" title="Roll">🎲</button>
+          <button class="chat-quick-btn" data-msg="Good game!">GG</button>
+          <button class="chat-quick-btn" data-msg="Well played!">Nice</button>
+          <button class="chat-quick-btn" data-msg="Close call!">Close</button>
+          <button class="chat-quick-btn" data-msg="Rematch?">Rematch</button>
         </div>
       </div>
       <div id="remoteAudioContainer" style="display: none;"></div>
     </div>
   </div>
 
-  <!-- ═══ SCREEN 4: WINNER ═══ -->
+  <!-- ═══ SCREEN 4: WINNER / RESULT ═══ -->
   <div id="screen-winner" class="screen">
     <div class="winner-container">
       <canvas id="confettiCanvas"></canvas>
       <div class="winner-card">
-        <div class="winner-crown">👑</div>
+        <div class="winner-crown" data-icon="trophy"></div>
         <h2 class="winner-title" id="winnerTitle">Player Wins!</h2>
-        <p class="winner-subtitle" id="winnerSubtitle">All 4 tokens reached home!</p>
+        <p class="winner-subtitle" id="winnerSubtitle">Match complete</p>
         <div class="winner-stats" id="winnerStats"></div>
+        <button class="btn btn-training hidden" id="btnReviewWinnerGame" style="width:100%; margin-top:12px;">
+          <span class="btn-icon" data-icon="chart"></span> Review Game (Accuracy &amp; Analysis)
+        </button>
         <div class="winner-actions">
-          <button class="btn btn-primary" id="btnRematch"><span class="btn-icon">🔄</span> Play Again</button>
-          <button class="btn btn-secondary" id="btnNewGame"><span class="btn-icon">🏠</span> New Game</button>
+          <button class="btn btn-primary" id="btnRematch">
+            <span class="btn-icon" data-icon="refresh"></span> Play Again
+          </button>
+          <button class="btn btn-secondary" id="btnNewGame">
+            <span class="btn-icon" data-icon="home"></span> Game Hub
+          </button>
         </div>
       </div>
     </div>
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <!-- Hidden audio elements for voice chat remote streams -->
-  <div id="remoteAudioContainer" style="display:none;"></div>
-
-  <!-- Capture flash overlay -->
   <div class="capture-flash" id="captureFlash"></div>
 
-  <!-- Rules / How to Play modal -->
+  <!-- Draw Offer Banner (Chess) -->
+  <div class="draw-banner hidden" id="drawOfferBanner">
+    <span id="drawOfferText">Opponent offers a draw.</span>
+    <div class="draw-banner-actions">
+      <button type="button" class="btn-draw-acc" id="btnAcceptDraw">Accept</button>
+      <button type="button" class="btn-draw-dec" id="btnDeclineDraw">Decline</button>
+    </div>
+  </div>
+
+  <!-- Chess Pawn Promotion Modal -->
+  <div class="modal-overlay hidden" id="promoModal">
+    <div class="modal-card promo-modal-card">
+      <div class="modal-header">
+        <h3>Promote Pawn</h3>
+      </div>
+      <div class="promo-options" id="promoOptions"></div>
+    </div>
+  </div>
+
+  <!-- Dynamic Rules / How to Play Modal -->
   <div class="modal-overlay hidden" id="rulesModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>📖 How to Play Ludo</h3>
-        <button class="btn-close-modal" id="btnCloseRules">×</button>
+        <h3 id="rulesModalTitle">Game Rules</h3>
+        <button class="btn-close-modal" id="btnCloseRules">&times;</button>
       </div>
-      <div class="rules-list">
-        <div class="rule-item">
-          <span class="rule-icon">6️⃣</span>
-          <div class="rule-text"><strong>Roll a 6 to Start</strong>You need to roll a 6 to bring a token out of your home base onto the board.</div>
+      <div class="rules-list" id="rulesList"></div>
+    </div>
+  </div>
+
+  <!-- Pro Chess Academy Modal -->
+  <div class="modal-overlay hidden" id="academyModal">
+    <div class="modal-card academy-card">
+      <div class="modal-header">
+        <h3>Pro Chess Masterclass</h3>
+        <button class="btn-close-modal" id="btnCloseAcademy">&times;</button>
+      </div>
+      <div class="academy-tabs" id="academyTabs">
+        <button type="button" class="academy-tab active" data-topic="openings">Openings</button>
+        <button type="button" class="academy-tab" data-topic="tactics">Tactics</button>
+        <button type="button" class="academy-tab" data-topic="endgame">Endgame</button>
+        <button type="button" class="academy-tab" data-topic="habits">Pro Habits</button>
+      </div>
+      <div class="rules-list" id="academyContent"></div>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN 5: TACTICAL CHESS PUZZLES ═══ -->
+  <div id="screen-puzzles" class="screen">
+    <div class="game-layout">
+      <div class="game-topbar">
+        <div class="game-actions">
+          <button class="btn-action" id="btnPuzzleBack" title="Back to Hub" data-icon="back"></button>
         </div>
-        <div class="rule-item">
-          <span class="rule-icon">⭐</span>
-          <div class="rule-text"><strong>Safe Squares</strong>Stars mark safe spots — opponents cannot capture your tokens on these squares.</div>
+        <div class="game-mode-pill">
+          <span data-icon="puzzle"></span>
+          <span>Tactical Puzzles</span>
         </div>
-        <div class="rule-item">
-          <span class="rule-icon">💥</span>
-          <div class="rule-text"><strong>Captures</strong>Land on an opponent's token to send it back to their home base. You earn a bonus turn!</div>
+        <div class="game-players">
+          <div class="gp-item active">
+            <span class="gp-turn-ico" data-icon="trophy"></span>
+            <span>Rating: <strong id="puzzleUserRating">800</strong></span>
+          </div>
+          <div class="gp-item">
+            <span class="gp-turn-ico" data-icon="zap"></span>
+            <span>Streak: <strong id="puzzleStreak">0</strong></span>
+          </div>
         </div>
-        <div class="rule-item">
-          <span class="rule-icon">🎯</span>
-          <div class="rule-text"><strong>Bonus Turns</strong>Rolling a 6, capturing an opponent, or landing a token home all grant an extra roll.</div>
-        </div>
-        <div class="rule-item">
-          <span class="rule-icon">🏠</span>
-          <div class="rule-text"><strong>Win Condition</strong>Guide all 4 tokens through the colored column into the center home. First to finish all 4 wins!</div>
-        </div>
-        <div class="rule-item">
-          <span class="rule-icon">🚫</span>
-          <div class="rule-text"><strong>Three 6s Rule</strong>Rolling three 6s in a row forfeits your turn — no token moves.</div>
-        </div>
-        <div class="rule-item">
-          <span class="rule-icon">🔄</span>
-          <div class="rule-text"><strong>Stuck at Home?</strong>If all your tokens are home and you can't roll a 6, you get up to 3 automatic re-roll attempts.</div>
-        </div>
-        <div class="rule-item">
-          <span class="rule-icon">⏱️</span>
-          <div class="rule-text"><strong>Turn Timer</strong>You have 30 seconds per turn. If time runs out, your dice auto-rolls or best move is selected.</div>
+      </div>
+
+      <div class="game-middle">
+        <div class="chess-arena">
+          <div class="chess-board-shell">
+            <div class="puzzle-turn-banner" id="puzzleTurnBanner">White to move — Find the best move</div>
+            <div class="chess-board-stage">
+              <div class="chess-board-grid" id="puzzleBoardEl"></div>
+              <svg class="chess-arrow-overlay" id="puzzleArrowOverlay" viewBox="0 0 800 800"></svg>
+            </div>
+          </div>
+
+          <div class="chess-sidebar studio-sidebar">
+            <div class="chess-eval-box">
+              <div class="chess-eval-head">
+                <span class="chess-opening-pill" id="puzzleThemeBadge">Mate in 1</span>
+                <span class="chess-eval-score" id="puzzleEloBadge">620</span>
+              </div>
+              <div class="puzzle-title-text" id="puzzleTitle">Back Rank Strike</div>
+            </div>
+
+            <div class="puzzle-filter-row" id="puzzleFilterRow">
+              <button type="button" class="pill-btn active" data-cat="all">All</button>
+              <button type="button" class="pill-btn" data-cat="mate1">Mate 1</button>
+              <button type="button" class="pill-btn" data-cat="mate2">Mate 2</button>
+              <button type="button" class="pill-btn" data-cat="tactics">Tactics</button>
+              <button type="button" class="pill-btn" data-cat="endgame">Endgame</button>
+            </div>
+
+            <div class="chess-coach-box">
+              <div class="chess-coach-feedback" id="puzzleFeedbackBox">
+                <p class="coach-tip muted">Inspect checks, captures, and threats first.</p>
+              </div>
+              <div class="chess-practice-bar">
+                <button type="button" class="btn-coach-tool" id="btnPuzzleHint">
+                  <span data-icon="lightbulb"></span><span>Hint</span>
+                </button>
+                <button type="button" class="btn-coach-tool" id="btnPuzzleRetry">
+                  <span data-icon="undo"></span><span>Retry</span>
+                </button>
+                <button type="button" class="btn-coach-tool" id="btnPuzzleSolve">
+                  <span data-icon="eye"></span><span>Solution</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="puzzle-footer-actions">
+              <button type="button" class="btn btn-primary" id="btnPuzzleNext" style="width:100%;">
+                <span class="btn-icon" data-icon="play"></span> Next Puzzle
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- ═══ SCREEN 6: CHESS GAME ANALYZER & HISTORY ═══ -->
+  <div id="screen-analyzer" class="screen">
+    <div class="game-layout">
+      <div class="game-topbar">
+        <div class="game-actions">
+          <button class="btn-action" id="btnAnalyzerBack" title="Back to Hub" data-icon="back"></button>
+          <button class="btn-action" id="btnAnalyzerFlip" title="Flip Board" data-icon="flip"></button>
+        </div>
+        <div class="game-mode-pill">
+          <span data-icon="chart"></span>
+          <span>Game Analyzer</span>
+        </div>
+        <div class="game-players">
+          <div class="gp-item active">
+            <span id="analyzerMatchTitle">Select a game or paste PGN</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-middle">
+        <div class="chess-arena">
+          <div class="chess-board-shell">
+            <div class="chess-captured-bar top">
+              <span class="cap-side-label">White Captures</span>
+              <div class="cap-pieces" id="reviewCapByWhite"></div>
+            </div>
+            <div class="chess-board-stage">
+              <div class="chess-board-grid" id="reviewBoardEl"></div>
+              <svg class="chess-arrow-overlay" id="reviewArrowOverlay" viewBox="0 0 800 800"></svg>
+            </div>
+            <div class="chess-captured-bar bottom">
+              <span class="cap-side-label">Black Captures</span>
+              <div class="cap-pieces" id="reviewCapByBlack"></div>
+            </div>
+          </div>
+
+          <div class="chess-sidebar studio-sidebar">
+            <div class="academy-tabs analyzer-tabs" id="analyzerTabs">
+              <button type="button" class="academy-tab active" data-tab="review">Review</button>
+              <button type="button" class="academy-tab" data-tab="history">History</button>
+              <button type="button" class="academy-tab" data-tab="import">PGN</button>
+            </div>
+
+            <!-- TAB 1: MOVE-BY-MOVE REVIEW -->
+            <div class="analyzer-tab-pane" id="analyzerPaneReview">
+              <div class="chess-eval-box">
+                <div class="chess-eval-head">
+                  <span class="chess-opening-pill" id="reviewOpeningName">Starting Position</span>
+                  <span class="chess-eval-score" id="reviewEvalLabel">0.0</span>
+                </div>
+                <div class="accuracy-strip">
+                  <div class="acc-box white"><span>White Acc</span><strong id="reviewWhiteAcc">--</strong></div>
+                  <div class="acc-box black"><span>Black Acc</span><strong id="reviewBlackAcc">--</strong></div>
+                </div>
+                <svg class="eval-graph-svg" id="reviewEvalGraph" viewBox="0 0 240 48"></svg>
+              </div>
+
+              <div class="chess-coach-box">
+                <div class="chess-coach-feedback" id="reviewMoveFeedback">
+                  <p class="coach-tip muted">Use arrows below or click any move to inspect accuracy &amp; best moves.</p>
+                </div>
+                <div class="review-counts-row" id="reviewCountsRow"></div>
+              </div>
+
+              <div class="chess-move-log" id="reviewMoveLog">
+                <div class="chess-move-empty">No game loaded yet.</div>
+              </div>
+
+              <div class="review-transport">
+                <button type="button" class="btn-coach-tool" id="btnRevFirst" data-icon="chevFirst" title="Start"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevPrev" data-icon="chevPrev" title="Previous"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevNext" data-icon="chevNext" title="Next"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevLast" data-icon="chevLast" title="End"></button>
+              </div>
+            </div>
+
+            <!-- TAB 2: SAVED MATCH HISTORY -->
+            <div class="analyzer-tab-pane hidden" id="analyzerPaneHistory">
+              <div class="history-list" id="chessHistoryList">
+                <div class="chess-move-empty">Play a Chess match to record games for review!</div>
+              </div>
+            </div>
+
+            <!-- TAB 3: PASTE PGN -->
+            <div class="analyzer-tab-pane hidden" id="analyzerPaneImport">
+              <div class="pgn-import-box">
+                <label class="sub-label" for="pgnInputArea">Paste PGN or Move List</label>
+                <textarea id="pgnInputArea" rows="6" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O"></textarea>
+                <button type="button" class="btn btn-primary" id="btnAnalyzePgn" style="width:100%;">
+                  <span class="btn-icon" data-icon="chart"></span> Analyze PGN
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="ludo-board.js"></script>
+  <script src="snakes-board.js"></script>
+  <script src="chess-board.js"></script>
+  <script src="chess-studio.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
