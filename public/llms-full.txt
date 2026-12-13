@@ -1,0 +1,49 @@
+# Royale Suite — Complete Application & Technical Specification
+
+> Royale Suite is an enterprise-grade real-time multiplayer and AI-coached tabletop gaming web application built by Raj Poddar using Node.js, Express, Socket.IO, Stockfish 10 WASM, WebRTC, and custom responsive SVG rendering.
+
+## 1. Games & Match Modes
+
+### Ludo Royale
+- **Players**: 2 to 4 players (`red`, `yellow`, `green`, `blue`).
+- **Modes**:
+  1. **vs AI**: Choose 1, 2, or 3 AI opponents with `easy` (Casual), `medium` (Balanced), or `hard` (Master) decision heuristics.
+  2. **Online Private Rooms**: Create a 6-character room code or share `?room=CODE` deep links; automatic session restoration (`rejoinRoom`) preserves active seats across page reloads.
+  3. **Local Pass & Play**: Single-device 2–4 player hotseat.
+- **Rules**: Roll `6` to move a token from home base onto the track; star squares (`[6,1], [2,6], [1,8], [6,12], [8,13], [12,8], [13,6], [8,2]`) protect pieces from captures; landing on an opponent token outside a safe square returns it home and awards a bonus roll; exact roll required to enter center palace finish; three consecutive `6`s forfeit the turn; 30-second turn timer keeps online matches moving.
+
+### Snakes & Ladders
+- **Board**: 10x10 alternating boustrophedon numbering (1 bottom-left to 100 top-left) with custom SVG timber-and-gold ladders and cubic Bezier sculpted snakes with directional heads and indicators.
+- **Rules**: Exact roll to finish on Square 100; ladders boost tokens upward and snake heads slide tokens downward with synchronized sound effects; rolling a `6` grants a bonus roll (capped at 3 consecutive `6`s).
+
+### Royal Chess
+- **Engine**: FIDE-compliant move generator & validator in `games/chess.js` paired with `stockfish.js@10.0.2` WASM via `games/stockfish-service.js`.
+- **Coach Tiers (600–3200 Elo)**:
+  - Beginner (600), Intermediate I (900), Intermediate II (1200), Advanced (1600), Expert (2000), Master (2400), Grandmaster (2800), Maximum (3200).
+- **Coach Interactive Tools**:
+  - Real-time MultiPV top-line arrows & strategic guidance (`Why?`, `Best Move`, `Hint`).
+  - Move grading (`Book`, `Brilliant`, `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`).
+  - `Undo` / `Redo` snapshot stack, `Swap` sides mid-game against Coach David, Threat Vision (`Vision`), and Web Speech API spoken coaching (`Speak ON/OFF`).
+  - Three board themes (`Tournament Green`, `Classic Walnut`, `Obsidian Slate`) and global Dark/Light UI modes.
+- **Training Studio (`public/chess-studio.js`)**:
+  - **Tactical Puzzles**: 18 curated puzzles across Mate-in-1/2, Forks, Pins, Discovered Attacks, and Endgames.
+  - **Game Analyzer**: Evaluation history graph, White/Black accuracy percentages, category tallies, saved local match archive, and raw PGN import/review.
+  - **Pro Chess Masterclass (`Academy`)**: Structured interactive lessons covering Openings, Tactics, Endgame principles, and Pro Habits.
+
+## 2. Architecture & Endpoints
+
+- `GET /` — Single-page application Hub, Lobby, and Multi-Game Arena (`public/index.html`).
+- `GET /favicon.svg` — Vector crown and suite emblem favicon.
+- `GET /manifest.webmanifest` — Progressive Web App manifest.
+- `GET /og-preview.svg` — OpenGraph / Twitter preview image.
+- `GET /robots.txt` — Search and AI agent crawl allowances (`Googlebot`, `Bingbot`, `GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`) with dynamic Sitemap URL.
+- `GET /sitemap.xml` — XML sitemap dynamically keyed to host origin.
+- `GET /llms.txt` — Concise LLM discovery index (`llmstxt.org`).
+- `GET /llms-full.txt` — Comprehensive markdown reference for AI assistants.
+- `GET /health` — JSON server status (`status`, `rooms`, `players`, `uptime`).
+
+## 3. Accessibility & Mobile Experience
+
+- Zoom-enabled responsive viewport (`viewport-fit=cover`) and `44px+` mobile tap targets.
+- Dedicated horizontal player turn strip and ergonomic thumb-first Dice Control Dock for mobile Ludo and Snakes & Ladders matches.
+- Keyboard activation (`Enter` / `Space`) and descriptive `aria-label` attributes on interactive controls, game tabs, board pickers, moveable Ludo tokens, and dice buttons.

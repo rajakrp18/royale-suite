@@ -96,7 +96,7 @@ window.SnakesBoard = (function () {
       fill: '#1E293B', rx: 10, stroke: '#D4AF37', 'stroke-width': 2,
     }));
 
-    const tileColors = ['#FAF7F0', '#EFE9DA', '#E5DEC9', '#F4EFE4'];
+    const tileColors = ['#FDFBF7', '#F2EDE1', '#EAE3D2', '#F8F4EB'];
 
     // Draw 100 squares
     for (let n = 1; n <= 100; n++) {
@@ -107,31 +107,60 @@ window.SnakesBoard = (function () {
       let fill = tileColors[(r + c) % tileColors.length];
       if (n === 100) fill = '#FEF3C7';
       else if (n === 1) fill = '#DBEAFE';
-      else if (ladders[n]) fill = '#ECFDF5';
-      else if (snakes[n]) fill = '#FFF1F2';
+      else if (ladders[n]) fill = '#DCFCE7';
+      else if (snakes[n]) fill = '#FFE4E6';
 
       svg.appendChild(el('rect', {
         x: x + 0.5, y: y + 0.5, width: CELL - 1, height: CELL - 1,
-        fill, stroke: '#CBD5E1', 'stroke-width': 0.7, rx: 3,
+        fill, stroke: n === 100 ? '#F59E0B' : n === 1 ? '#3B82F6' : '#CBD5E1',
+        'stroke-width': n === 100 || n === 1 ? 1.4 : 0.75, rx: 4,
       }));
 
       // Square number
       const num = el('text', {
         x: x + 6, y: y + 14,
-        'font-size': n === 100 ? 11 : 10.5,
+        'font-size': n === 100 ? 11.5 : 10.5,
         'font-weight': n === 100 || n === 1 ? '800' : '700',
         'font-family': 'Inter, system-ui, sans-serif',
-        fill: n === 100 ? '#B45309' : ladders[n] ? '#047857' : snakes[n] ? '#BE123C' : '#475569',
+        fill: n === 100 ? '#92400E' : n === 1 ? '#1D4ED8' : ladders[n] ? '#047857' : snakes[n] ? '#BE123C' : '#334155',
       });
       num.textContent = String(n);
       svg.appendChild(num);
 
+      if (n === 1) {
+        const startTag = el('text', {
+          x: x + CELL / 2, y: y + CELL - 11,
+          'text-anchor': 'middle',
+          'font-size': 8.5, 'font-weight': '800', 'font-family': 'Inter, system-ui, sans-serif',
+          'letter-spacing': '0.6px', fill: '#1D4ED8',
+        });
+        startTag.textContent = 'START';
+        svg.appendChild(startTag);
+      } else if (ladders[n]) {
+        // Upward climb chevron indicator (colorblind-friendly)
+        const mx = x + CELL - 10, my = y + CELL - 9;
+        svg.appendChild(el('polygon', {
+          points: `${mx},${my - 4.5} ${mx + 4},${my + 2.5} ${mx - 4},${my + 2.5}`,
+          fill: '#059669', opacity: 0.78,
+        }));
+      } else if (snakes[n]) {
+        // Downward slide chevron indicator (colorblind-friendly)
+        const mx = x + CELL - 10, my = y + CELL - 9;
+        svg.appendChild(el('polygon', {
+          points: `${mx},${my + 3.5} ${mx + 4},${my - 3.5} ${mx - 4},${my - 3.5}`,
+          fill: '#E11D48', opacity: 0.78,
+        }));
+      }
+
       if (n === 100) {
-        // Crown icon on 100
-        const mx = x + CELL / 2, my = y + CELL / 2 + 4;
+        // Crown emblem on Square 100
+        const mx = x + CELL / 2, my = y + CELL / 2 + 5;
+        svg.appendChild(el('circle', {
+          cx: mx, cy: my - 1, r: 16, fill: 'rgba(245, 158, 11, 0.22)',
+        }));
         svg.appendChild(el('path', {
-          d: `M${mx - 10},${my + 6} L${mx + 10},${my + 6} L${mx + 12},${my - 5} L${mx + 5},${my} L${mx},${my - 9} L${mx - 5},${my} L${mx - 12},${my - 5} Z`,
-          fill: 'url(#snGoldGrad)', stroke: '#92400E', 'stroke-width': 0.8,
+          d: `M${mx - 11},${my + 6} L${mx + 11},${my + 6} L${mx + 13},${my - 5} L${mx + 5.5},${my} L${mx},${my - 9.5} L${mx - 5.5},${my} L${mx - 13},${my - 5} Z`,
+          fill: 'url(#snGoldGrad)', stroke: '#92400E', 'stroke-width': 0.9,
         }));
       }
     }

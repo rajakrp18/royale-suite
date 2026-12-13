@@ -819,7 +819,7 @@ function getCoachSuggestions(gameState, maxSuggestions = 2) {
   } else if (threats.length > 0) {
     const h = threats[0];
     headline = `Heads up! Your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is hanging right now. Protect or move it!`;
-  } else if ((gameState.moveHistory || []).length < 10) {
+  } else if ((gameState.moveHistory || []).length < 10 && pieceCount >= 24) {
     headline = 'Opening goal: bring out your Knights and Bishops toward the center and castle early.';
   } else if (pieceCount <= 10) {
     headline = 'Endgame time! Bring your King toward the center and look to push passed pawns.';
@@ -1307,6 +1307,195 @@ function analyzeFullGame({ moves, pgn, players }) {
   };
 }
 
+function stateToFEN(gameState) {
+  const rows = [];
+  for (let r = 0; r < 8; r++) {
+    let row = '';
+    let empty = 0;
+    for (let c = 0; c < 8; c++) {
+      const p = gameState.board[r][c];
+      if (!p) {
+        empty++;
+      } else {
+        if (empty > 0) { row += String(empty); empty = 0; }
+        row += p[0] === 'w' ? p[1].toUpperCase() : p[1].toLowerCase();
+      }
+    }
+    if (empty > 0) row += String(empty);
+    rows.push(row);
+  }
+  const cStr = (gameState.castling?.wK ? 'K' : '') +
+    (gameState.castling?.wQ ? 'Q' : '') +
+    (gameState.castling?.bK ? 'k' : '') +
+    (gameState.castling?.bQ ? 'q' : '') || '-';
+  const ep = gameState.enPassant
+    ? (FILES[gameState.enPassant.c] + RANKS[gameState.enPassant.r])
+    : '-';
+  return `${rows.join('/')} ${gameState.turn || 'w'} ${cStr} ${ep} ${gameState.halfMoveClock || 0} ${gameState.fullMoveNumber || 1}`;
+}
+
+function uciToMove(gameState, uci) {
+  if (!uci || uci.length < 4) return null;
+  const fc = FILES.indexOf(uci[0]);
+  const fr = RANKS.indexOf(uci[1]);
+  const tc = FILES.indexOf(uci[2]);
+  const tr = RANKS.indexOf(uci[3]);
+  const promo = uci[4] ? uci[4].toUpperCase() : null;
+  const legal = gameState.legalMoves || getLegalMoves(gameState, gameState.turn);
+  return legal.find(m =>
+    m.from[0] === fr && m.from[1] === fc &&
+    m.to[0] === tr && m.to[1] === tc &&
+    (!promo || !m.promotion || m.promotion === promo)
+  ) || null;
+}
+
+function buildCoachPlanFromTopLines(gameState, scoredLines) {
+  if (!gameState || gameState.winner !== null || !scoredLines || scoredLines.length === 0) return null;
+  const side = gameState.turn;
+  const opp = side === 'w' ? 'b' : 'w';
+  const legal = gameState.legalMoves || getLegalMoves(gameState, side);
+
+  const mapped = [];
+  for (const item of scoredLines) {
+    const m = item.move;
+    if (!m) continue;
+    const nextBoard = applyMoveToBoard(gameState.board, m);
+    const nextCast = computeNextCastling(gameState.castling, m);
+    const nextEp = m.doublePush ? { r: (m.from[0] + m.to[0]) / 2, c: m.from[1] } : null;
+    const oppCheck = isInCheck(nextBoard, opp);
+    const oppLegal = getLegalMoves({ board: nextBoard, turn: opp, castling: nextCast, enPassant: nextEp }, opp);
+    const isMate = oppCheck && oppLegal.length === 0;
+    const san = formatSAN(gameState, m, legal, oppCheck, isMate);
+    const reason = describeMoveReason(m, san, oppCheck, isMate, gameState.board, nextBoard);
+    mapped.push({
+      from: m.from,
+      to: m.to,
+      promotion: m.promotion || null,
+      san,
+      reason,
+      val: item.moverScore,
+      evalCp: side === 'w' ? Math.round(item.moverScore) : -Math.round(item.moverScore),
+      mateIn: item.mateIn || null,
+    });
+  }
+  if (mapped.length === 0) return null;
+
+  const primary = mapped[0];
+  const filtered = [primary];
+  if (mapped[1] && primary.val < 9000 && (primary.val - mapped[1].val) <= 135) {
+    filtered.push(mapped[1]);
+  }
+
+  let pieceCount = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (gameState.board[r][c]) pieceCount++;
+    }
+  }
+  const threats = getThreatenedSquares(gameState.board, side);
+  const sideEvalCp = primary.val;
+
+  let headline = `Recommended: ${primary.san} — ${primary.reason}`;
+  if (primary.mateIn && primary.mateIn > 0) {
+    headline = `Checkmate in ${primary.mateIn} is on the board! Play ${primary.san} to force the win.`;
+  } else if (gameState.inCheck) {
+    headline = 'Watch out — your King is in check! Block, capture my attacker, or step to safety.';
+  } else if (threats.length > 0) {
+    const h = threats[0];
+    headline = `Heads up! Your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is hanging right now. Protect or move it!`;
+  } else if ((gameState.moveHistory || []).length < 10 && pieceCount >= 24) {
+    headline = 'Opening goal: bring out your Knights and Bishops toward the center and castle early.';
+  } else if (pieceCount <= 10) {
+    headline = 'Endgame time! Bring your King toward the center and look to push passed pawns.';
+  } else if (sideEvalCp > 250) {
+    headline = "You're ahead! Keep your pieces coordinated, trade carefully, and protect your King.";
+  } else if (sideEvalCp < -260) {
+    headline = "Stay sharp — don't give up! Look for active counterplay and target loose pieces.";
+  } else if (primary.val - (filtered[1]?.val ?? primary.val) > 85) {
+    headline = `Key moment: ${primary.san} stands out — ${primary.reason}`;
+  }
+
+  return {
+    turn: side,
+    headline,
+    suggestions: filtered.map(s => ({
+      from: s.from,
+      to: s.to,
+      promotion: s.promotion,
+      san: s.san,
+      reason: s.reason,
+      evalCp: s.evalCp,
+    })),
+  };
+}
+
+function gradeMoveFromEngine(beforeSnap, playedMove, san, afterState, bestMove, bestVal, playedVal) {
+  const moverColor = beforeSnap.turn;
+  const opp = moverColor === 'w' ? 'b' : 'w';
+  const legal = getLegalMoves(beforeSnap, moverColor);
+
+  const curLine = (afterState.moveHistory || []).map(m => m.san.replace(/[+#]/g, '')).join(' ');
+  const isBookMove = curLine.length > 0 && OPENINGS.some(([prefix]) => prefix === curLine || prefix.startsWith(curLine + ' '));
+
+  const cpLoss = isBookMove ? 0 : Math.max(0, bestVal - playedVal);
+  const evalCp = moverColor === 'w' ? playedVal : -playedVal;
+  afterState.evalCp = afterState.winner === 'draw' ? 0 : (afterState.resultReason === 'checkmate' ? (moverColor === 'w' ? 9900 : -9900) : Math.round(evalCp));
+
+  const bestNextBoard = applyMoveToBoard(beforeSnap.board, bestMove);
+  const bestCheck = isInCheck(bestNextBoard, opp);
+  const bestSan = formatSAN(beforeSnap, bestMove, legal, bestCheck, false);
+
+  let quality = 'Best';
+  if (isBookMove) {
+    quality = 'Book';
+  } else {
+    if (cpLoss > 260) quality = 'Blunder';
+    else if (cpLoss > 115) quality = 'Mistake';
+    else if (cpLoss > 45) quality = 'Inaccuracy';
+    else if (cpLoss > 18) quality = 'Good';
+    else if (cpLoss > 7) quality = 'Excellent';
+    else if (playedMove.captured && !bestMove.captured && playedVal >= bestVal - 8 && PIECE_VALUES[playedMove.piece[1]] >= 320 && isSquareAttacked(afterState.board, playedMove.to[0], playedMove.to[1], opp)) {
+      quality = 'Brilliant';
+    }
+  }
+
+  const hanging = getThreatenedSquares(afterState.board, moverColor);
+  const moveDesc = describeMoveReason(playedMove, san, Boolean(afterState.inCheck), afterState.resultReason === 'checkmate', beforeSnap.board, afterState.board);
+  const bestDesc = describeMoveReason(bestMove, bestSan, bestCheck, false, beforeSnap.board, bestNextBoard);
+
+  let tip;
+  if (quality === 'Book') {
+    tip = `Classical theory! You're following ${afterState.opening}.`;
+  } else if (quality === 'Brilliant') {
+    tip = `Brilliant sacrifice! ${san} tears the position open and puts real pressure on the King.`;
+  } else if (quality === 'Best' || quality === 'Excellent') {
+    tip = quality === 'Best' ? `Nice find! ${moveDesc}` : `Strong move! ${moveDesc}`;
+  } else if (quality === 'Good') {
+    tip = `Solid choice — ${moveDesc}`;
+  } else if (hanging.length > 0 && (quality === 'Mistake' || quality === 'Blunder')) {
+    const h = hanging[0];
+    const warn = quality === 'Blunder' ? 'Ouch — that drops material!' : 'Careful!';
+    tip = `${warn} Your ${PIECE_NAMES[h.piece[1]]} on ${FILES[h.c]}${RANKS[h.r]} is left undefended. Hit Reverse and look at ${bestSan}!`;
+  } else if (quality === 'Blunder') {
+    tip = `Whoa, hold up! That slipped a big edge — ${bestSan} was crucial here. Hit Reverse to try another move!`;
+  } else if (quality === 'Mistake') {
+    tip = `Hold on — let's rethink that! Playing ${bestSan} was much better here: ${bestDesc}`;
+  } else {
+    tip = `Not bad, though ${bestSan} was a touch sharper — ${bestDesc}`;
+  }
+
+  return {
+    san,
+    quality,
+    cpLoss: Math.round(cpLoss),
+    bestSan,
+    bestFrom: bestMove.from,
+    bestTo: bestMove.to,
+    tip,
+    evalCp: afterState.evalCp,
+  };
+}
+
 module.exports = {
   createInitialState,
   hydrateLegalMoves,
@@ -1319,5 +1508,9 @@ module.exports = {
   getCoachSuggestions,
   analyzePositionAndMove,
   parseFEN,
+  stateToFEN,
+  uciToMove,
+  buildCoachPlanFromTopLines,
+  gradeMoveFromEngine,
   analyzeFullGame,
 };

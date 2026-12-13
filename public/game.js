@@ -709,6 +709,7 @@ socket.on('snakesMoved', ({ value, playerIndex, transition, gameState: gs }) => 
       animating = false;
       GS.positions = gs.positions;
       window.SnakesBoard.renderTokens(GS);
+      updateGamePlayers();
     });
   });
 });
@@ -752,12 +753,14 @@ socket.on('tokenMoved', ({ playerIndex, tokenId, move, captured, gameState: gs }
         GS.animatingToken = null;
         if (!captured && move?.type !== 'finish' && move?.type !== 'enter') SFX.pawnMove();
         renderBoardTokens();
+        updateGamePlayers();
       });
     } else {
       if (!captured && move?.type !== 'finish' && move?.type !== 'enter') SFX.pawnMove();
       GS.tokens = gs.tokens;
       GS.validMoveTokens = [];
       renderBoardTokens();
+      updateGamePlayers();
     }
   });
 });
@@ -1041,17 +1044,32 @@ document.getElementById('btnReviewWinnerGame')?.addEventListener('click', () => 
 
 document.querySelectorAll('#gameSelector .game-tab').forEach(tab => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('#gameSelector .game-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#gameSelector .game-tab').forEach(t => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    });
     tab.classList.add('active');
+    tab.setAttribute('aria-selected', 'true');
     selectedGameType = tab.dataset.game;
     syncHubForGameType();
   });
 });
 
 document.querySelectorAll('#hostColorPicker .color-opt').forEach(opt => {
-  opt.addEventListener('click', () => {
-    document.querySelectorAll('#hostColorPicker .color-opt').forEach(o => o.classList.remove('selected'));
+  const selectColor = () => {
+    document.querySelectorAll('#hostColorPicker .color-opt').forEach(o => {
+      o.classList.remove('selected');
+      o.setAttribute('aria-pressed', 'false');
+    });
     opt.classList.add('selected');
+    opt.setAttribute('aria-pressed', 'true');
+  };
+  opt.addEventListener('click', selectColor);
+  opt.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectColor();
+    }
   });
 });
 
@@ -1063,10 +1081,20 @@ document.querySelectorAll('#hostSidePicker .side-opt').forEach(opt => {
 });
 
 document.querySelectorAll('#localColorPicker .color-opt').forEach(opt => {
-  opt.addEventListener('click', () => {
+  const toggleLocalColor = () => {
     opt.classList.toggle('selected');
     const selected = document.querySelectorAll('#localColorPicker .color-opt.selected');
     if (selected.length < 2) opt.classList.add('selected');
+    document.querySelectorAll('#localColorPicker .color-opt').forEach(o => {
+      o.setAttribute('aria-pressed', o.classList.contains('selected') ? 'true' : 'false');
+    });
+  };
+  opt.addEventListener('click', toggleLocalColor);
+  opt.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleLocalColor();
+    }
   });
 });
 
@@ -1336,14 +1364,55 @@ document.getElementById('btnStartGame').addEventListener('click', () => {
 // 8. GAME ARENA INIT & RENDERING
 // ═══════════════════════════════════════════════════════════
 
+function syncGameResponsiveLayout() {
+  const gameScreen = document.getElementById('screen-game');
+  if (!gameScreen) return;
+
+  const isMobile = window.innerWidth <= 780;
+  const isChess = GS.gameType === 'chess';
+
+  const layout = gameScreen.querySelector('.game-layout');
+  const topbar = gameScreen.querySelector('.game-topbar');
+  const controlsBar = document.getElementById('gameControlsBar');
+  const utilBtns = document.getElementById('gameUtilityBtns');
+  const playersEl = document.getElementById('gamePlayers');
+  const mobileStrip = document.getElementById('mobilePlayersStrip');
+
+  layout?.classList.toggle('mode-chess', isChess);
+
+  // Place utility icons neatly inside topbar on Chess OR any mobile game so bottom dock stays clean
+  if (utilBtns) {
+    if ((isChess || isMobile) && topbar && utilBtns.parentElement !== topbar) {
+      topbar.appendChild(utilBtns);
+    } else if (!isChess && !isMobile && controlsBar && utilBtns.parentElement !== controlsBar) {
+      controlsBar.appendChild(utilBtns);
+    }
+  }
+
+  // On mobile Ludo & Snakes, show players in a dedicated horizontal strip right above the board
+  if (playersEl && mobileStrip && topbar) {
+    if (!isChess && isMobile) {
+      if (playersEl.parentElement !== mobileStrip) mobileStrip.appendChild(playersEl);
+      mobileStrip.classList.remove('hidden');
+    } else {
+      if (playersEl.parentElement !== topbar) topbar.appendChild(playersEl);
+      mobileStrip.classList.add('hidden');
+    }
+  }
+}
+
 function initGameScreen() {
   clearTurnTimer();
   const isChess = GS.gameType === 'chess';
+
+  syncGameResponsiveLayout();
 
   document.getElementById('svgBoardWrapper').classList.toggle('hidden', isChess);
   document.getElementById('chessArena').classList.toggle('hidden', !isChess);
   document.getElementById('diceControlsArea').classList.toggle('hidden', isChess);
   document.getElementById('chessControlsArea').classList.toggle('hidden', !isChess);
+  document.getElementById('chessTopStatus')?.classList.toggle('hidden', !isChess);
+  document.getElementById('btnChessDraw')?.classList.toggle('hidden', GS.hasBots || GS.isLocalGame);
 
   const meta = GAME_META[GS.gameType] || GAME_META.ludo;
   document.getElementById('gameModePillIcon').innerHTML = window.RoyaleIcons[meta.icon] || '';
@@ -1398,33 +1467,54 @@ function updateChessTurnMessage() {
   const isMyTurn = GS.isLocalGame || GS.currentTurn === GS.myIndex;
   const checkNote = GS.chess.inCheck ? ' • CHECK!' : '';
 
+  let htmlMsg;
+  let isHtml = false;
+  let highlight = false;
   if (activeP?.isBot && !isMyTurn) {
-    setMsg(`${esc(activeP.name)} thinking<span class="bot-dots"><span class="bot-dot"></span><span class="bot-dot"></span><span class="bot-dot"></span></span>`, true);
+    htmlMsg = `${esc(activeP.name)} thinking<span class="bot-dots"><span class="bot-dot"></span><span class="bot-dot"></span><span class="bot-dot"></span></span>`;
+    isHtml = true;
   } else if (isMyTurn) {
-    setMyTurnMsg(`${sideLabel} to move${checkNote}`);
+    htmlMsg = `${sideLabel} to move${checkNote}`;
+    highlight = true;
   } else {
-    setMsg(`${activeP?.name || sideLabel} to move${checkNote}`);
+    htmlMsg = `${activeP?.name || sideLabel} to move${checkNote}`;
   }
+
+  if (isHtml) setMsg(htmlMsg, true);
+  else if (highlight) setMyTurnMsg(htmlMsg);
+  else setMsg(htmlMsg);
+
+  [document.getElementById('chessTopStatus'), document.getElementById('chessFooterStatus')].forEach(el => {
+    if (!el) return;
+    if (isHtml) el.innerHTML = htmlMsg;
+    else el.textContent = htmlMsg;
+    el.classList.toggle('my-turn', highlight);
+  });
 }
 
 function updateGamePlayers() {
   const c = document.getElementById('gamePlayers');
+  if (!c) return;
   c.innerHTML = '';
 
   if (GS.gameType === 'ludo') {
     PLAYER_COLORS.forEach(color => {
       const txt = document.getElementById(`playerName-${color}`);
+      const pill = document.getElementById(`playerNameBg-${color}`);
       if (txt) txt.textContent = '';
+      if (pill) pill.style.opacity = '0';
     });
   }
 
   GS.players.forEach((p, i) => {
     if (GS.gameType === 'ludo' && p.color) {
       const boardText = document.getElementById(`playerName-${p.color}`);
+      const pill = document.getElementById(`playerNameBg-${p.color}`);
       if (boardText) {
         boardText.textContent = p.name;
         boardText.style.opacity = p.connected === false ? '0.45' : '1';
       }
+      if (pill) pill.style.opacity = p.connected === false ? '0.3' : '0.88';
     }
 
     const d = document.createElement('div');
@@ -1439,10 +1529,27 @@ function updateGamePlayers() {
     }
 
     const nm = document.createElement('span');
+    nm.className = 'gp-name';
     nm.textContent = p.name + (i === GS.myIndex ? ' (You)' : '');
 
     d.appendChild(dot);
     d.appendChild(nm);
+
+    if (GS.gameType === 'snakes' && Array.isArray(GS.positions)) {
+      const sq = Number(GS.positions[i] || 0);
+      const badge = document.createElement('span');
+      badge.className = 'gp-progress';
+      badge.textContent = sq > 0 ? `Sq ${sq}` : 'Start';
+      d.appendChild(badge);
+    } else if (GS.gameType === 'ludo' && Array.isArray(GS.tokens?.[i])) {
+      const finCount = GS.tokens[i].filter(tk => tk.state === 'finished').length;
+      if (finCount > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'gp-progress';
+        badge.textContent = `${finCount}/4`;
+        d.appendChild(badge);
+      }
+    }
 
     if (p.isBot) {
       const botIco = document.createElement('span');
@@ -1461,6 +1568,13 @@ function updateGamePlayers() {
 
     c.appendChild(d);
   });
+
+  const boardSvg = document.getElementById('ludoBoard');
+  if (boardSvg && GS.gameType !== 'chess') {
+    const activeName = GS.players[GS.currentTurn]?.name || 'Player';
+    const meta = GAME_META[GS.gameType]?.title || 'Board';
+    boardSvg.setAttribute('aria-label', `${meta} game board. Current turn: ${activeName}`);
+  }
 }
 
 // ─── DICE ─────────────────────────────────────────────────
@@ -1583,6 +1697,12 @@ document.getElementById('diceBox').addEventListener('touchstart', (e) => {
   e.preventDefault();
   triggerRoll();
 }, { passive: false });
+document.getElementById('diceBox').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    triggerRoll();
+  }
+});
 
 // ─── CHESS CONTROL BUTTONS ────────────────────────────────
 document.getElementById('btnChessFlip').addEventListener('click', () => {
@@ -2286,4 +2406,5 @@ window.addEventListener('load', () => {
 window.addEventListener('resize', () => {
   const c = document.getElementById('confettiCanvas');
   if (c) { c.width = window.innerWidth; c.height = window.innerHeight; }
+  syncGameResponsiveLayout();
 });

@@ -15,10 +15,14 @@ const ludoEngine = require('./games/ludo');
 const snakesEngine = require('./games/snakes');
 const chessEngine = require('./games/chess');
 const chessPuzzles = require('./games/chess-puzzles');
+const stockfishService = require('./games/stockfish-service');
+
+stockfishService.init();
 
 const CACHED_PUZZLES = chessPuzzles.getPuzzleList();
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
@@ -26,7 +30,95 @@ const io = new Server(server, {
   pingInterval: 30000,
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+function getOrigin(req) {
+  const host = req.get('host') || 'royale.onrender.com';
+  const proto = req.protocol || 'https';
+  return `${proto}://${host}`;
+}
+
+app.get('/robots.txt', (req, res) => {
+  const origin = getOrigin(req);
+  res.type('text/plain; charset=utf-8').send([
+    '# Royale Suite — Search & AI Crawler Policy',
+    `# AI / LLM Context Index: ${origin}/llms.txt and ${origin}/llms-full.txt`,
+    '',
+    'User-agent: *',
+    'Allow: /',
+    '',
+    'User-agent: Googlebot',
+    'Allow: /',
+    '',
+    'User-agent: Bingbot',
+    'Allow: /',
+    '',
+    'User-agent: GPTBot',
+    'Allow: /',
+    '',
+    'User-agent: OAI-SearchBot',
+    'Allow: /',
+    '',
+    'User-agent: ChatGPT-User',
+    'Allow: /',
+    '',
+    'User-agent: ClaudeBot',
+    'Allow: /',
+    '',
+    'User-agent: anthropic-ai',
+    'Allow: /',
+    '',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    '',
+    'User-agent: Google-Extended',
+    'Allow: /',
+    '',
+    'User-agent: Applebot-Extended',
+    'Allow: /',
+    '',
+    `Sitemap: ${origin}/sitemap.xml`,
+    '',
+  ].join('\n'));
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = getOrigin(req);
+  res.type('application/xml; charset=utf-8').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${origin}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${origin}/llms.txt</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>${origin}/llms-full.txt</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>
+`);
+});
+
+app.use((req, res, next) => {
+  if (req.path === '/' || req.path === '/index.html') {
+    res.setHeader('Link', `</llms.txt>; rel="alternate"; type="text/plain"; title="LLM Documentation"`);
+  }
+  next();
+});
+
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.webmanifest')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    } else if (filePath.endsWith('llms.txt') || filePath.endsWith('llms-full.txt')) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    }
+  },
+}));
 
 app.get('/health', (req, res) => {
   res.json({
@@ -168,7 +260,7 @@ function nextTurn(room) {
 function scheduleBotTurn(room) {
   if (room.status !== 'playing') return;
   const epoch = room.matchEpoch;
-  const delay = room.gameType === 'chess' ? (550 + Math.random() * 450) : (950 + Math.random() * 650);
+  const delay = room.gameType === 'chess' ? 180 : (950 + Math.random() * 650);
   setTimeout(() => {
     if (room.status !== 'playing' || room.matchEpoch !== epoch) return;
     if (room.gameType === 'chess') playChessBotTurn(room, epoch);
@@ -345,29 +437,41 @@ function playSnakesBotTurn(room, epoch) {
   }, Math.min(animDuration, 4200));
 }
 
-function playChessBotTurn(room, epoch) {
+async function playChessBotTurn(room, epoch) {
   if (room.status !== 'playing' || room.matchEpoch !== epoch) return;
   const gs = room.gameState;
   const botIndex = gs.currentTurn;
   const bot = room.players[botIndex];
   if (!bot || !bot.isBot) return;
 
-  const move = chessEngine.chooseBestMove(gs, bot.difficulty || 'medium');
-  if (!move) return;
+  const pick = await stockfishService.chooseBestMove(gs, bot.difficulty || 'medium');
+  if (!pick?.move || room.status !== 'playing' || room.matchEpoch !== epoch) return;
 
   if (!room._chessSnapshots) room._chessSnapshots = [];
   if (!room._chessRedoStack) room._chessRedoStack = [];
   const beforeSnap = chessEngine.createSnapshot(gs);
-  const result = chessEngine.executeMove(gs, room.players, move.from, move.to, move.promotion || 'Q');
+  const result = chessEngine.executeMove(gs, room.players, pick.move.from, pick.move.to, pick.move.promotion || 'Q');
   if (!result) return;
   room._chessSnapshots.push(beforeSnap);
   room._chessRedoStack = [];
 
-  const botEval = chessEngine.analyzePositionAndMove(beforeSnap, result.move, result.san, gs);
-  if (botEval) {
-    gs.evalCp = botEval.evalCp;
+  if (pick.evalCp !== null && pick.evalCp !== undefined) {
+    gs.evalCp = pick.evalCp;
   }
-  gs.coachPlan = gs.winner === null ? chessEngine.getCoachSuggestions(gs, 2) : null;
+  if (gs.winner === null) {
+    gs.coachPlan = await stockfishService.getCoachSuggestions(gs, 2);
+    if (room.status !== 'playing' || room.matchEpoch !== epoch) return;
+    if (gs.coachPlan?.suggestions?.[0]?.evalCp !== undefined) {
+      gs.evalCp = gs.coachPlan.suggestions[0].evalCp;
+    }
+  } else {
+    gs.coachPlan = null;
+    if (gs.resultReason === 'checkmate') {
+      gs.evalCp = gs.winner === botIndex ? (bot.side === 'w' ? 9900 : -9900) : (bot.side === 'w' ? -9900 : 9900);
+    } else {
+      gs.evalCp = 0;
+    }
+  }
 
   io.to(room.code).emit('chessMoved', {
     playerIndex: botIndex,
@@ -856,7 +960,7 @@ io.on('connection', (socket) => {
   });
 
   // ─── CHESS ACTIONS ────────────────────────────────────────
-  socket.on('chessMove', ({ from, to, promotion = 'Q' }, callback) => {
+  socket.on('chessMove', async ({ from, to, promotion = 'Q' }, callback) => {
     const playerInfo = players[socket.id];
     if (!playerInfo) return callback?.({ success: false });
 
@@ -876,17 +980,22 @@ io.on('connection', (socket) => {
 
     if (!room._chessSnapshots) room._chessSnapshots = [];
     const beforeSnap = chessEngine.createSnapshot(gs);
+    const moveEpoch = room.matchEpoch || 0;
 
     const result = chessEngine.executeMove(gs, room.players, from, to, promotion);
     if (!result) return callback?.({ success: false, error: 'Illegal move.' });
     room._chessSnapshots.push(beforeSnap);
     room._chessRedoStack = [];
 
-    // Run live coach evaluation in practice modes (Vs AI or Local Pass & Play)
+    // Run Stockfish live coach evaluation in practice modes (Vs AI or Local Pass & Play)
     if (room.hasBots || room.isLocalGame) {
-      gs.coachNote = chessEngine.analyzePositionAndMove(beforeSnap, result.move, result.san, gs);
+      gs.coachNote = await stockfishService.analyzePlayedMove(beforeSnap, result.move, result.san, gs);
+      if ((room.matchEpoch || 0) !== moveEpoch || room.status !== 'playing') return callback?.({ success: true, san: result.san });
       const nextIsBot = Boolean(room.players[gs.currentTurn]?.isBot);
-      gs.coachPlan = (!nextIsBot && gs.winner === null) ? chessEngine.getCoachSuggestions(gs, 2) : null;
+      gs.coachPlan = (!nextIsBot && gs.winner === null)
+        ? await stockfishService.getCoachSuggestions(gs, 2)
+        : null;
+      if ((room.matchEpoch || 0) !== moveEpoch || room.status !== 'playing') return callback?.({ success: true, san: result.san });
     } else {
       gs.coachNote = null;
       gs.coachPlan = null;
@@ -919,7 +1028,7 @@ io.on('connection', (socket) => {
     callback?.({ success: true, san: result.san });
   });
 
-  socket.on('chessHint', (_, callback) => {
+  socket.on('chessHint', async (_, callback) => {
     const playerInfo = players[socket.id];
     if (!playerInfo) return callback?.({ success: false });
     const room = rooms[playerInfo.roomCode];
@@ -927,12 +1036,12 @@ io.on('connection', (socket) => {
     if (!room.hasBots && !room.isLocalGame) {
       return callback?.({ success: false, error: 'Coach hints are only available in AI & Local practice.' });
     }
-    const hint = chessEngine.getHintMove(room.gameState);
+    const hint = await stockfishService.getHint(room.gameState);
     if (!hint) return callback?.({ success: false, error: 'No hint available.' });
     callback?.({ success: true, hint });
   });
 
-  socket.on('chessUndo', (_, callback) => {
+  socket.on('chessUndo', async (_, callback) => {
     const playerInfo = players[socket.id];
     if (!playerInfo) return callback?.({ success: false });
     const room = rooms[playerInfo.roomCode];
@@ -964,7 +1073,7 @@ io.on('connection', (socket) => {
     chessEngine.restoreSnapshot(gs, targetSnap);
     const landsOnBot = Boolean(room.players[gs.currentTurn]?.isBot);
     if (!landsOnBot && (room.hasBots || room.isLocalGame)) {
-      gs.coachPlan = gs.coachPlan || chessEngine.getCoachSuggestions(gs, 2);
+      gs.coachPlan = gs.coachPlan || await stockfishService.getCoachSuggestions(gs, 2);
     }
     gs.coachNote = {
       san: 'Reverse',
@@ -987,7 +1096,7 @@ io.on('connection', (socket) => {
     callback?.({ success: true });
   });
 
-  socket.on('chessRedo', (_, callback) => {
+  socket.on('chessRedo', async (_, callback) => {
     const playerInfo = players[socket.id];
     if (!playerInfo) return callback?.({ success: false });
     const room = rooms[playerInfo.roomCode];
@@ -1007,7 +1116,7 @@ io.on('connection', (socket) => {
     const gs = room.gameState;
     chessEngine.restoreSnapshot(gs, entry.forwardSnap);
     if (!room.players[gs.currentTurn]?.isBot && (room.hasBots || room.isLocalGame)) {
-      gs.coachPlan = gs.coachPlan || chessEngine.getCoachSuggestions(gs, 2);
+      gs.coachPlan = gs.coachPlan || await stockfishService.getCoachSuggestions(gs, 2);
     }
     gs.coachNote = {
       san: 'Redo',

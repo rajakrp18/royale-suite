@@ -2,10 +2,115 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Royale Suite — Ludo, Snakes &amp; Ladders, Chess</title>
-  <meta name="description" content="Enterprise multiplayer board game suite: Ludo Royale, Snakes &amp; Ladders, and Royal Chess.">
-  <meta name="theme-color" content="#0b1120">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Royale Suite — Play Ludo, Snakes &amp; Ladders &amp; Stockfish Chess</title>
+  <meta name="description" content="Play Ludo Royale, Snakes & Ladders, and Royal Chess powered by Stockfish AI Coach (600–3200 Elo), 18 tactical puzzles, and PGN Game Analyzer. Free online multiplayer rooms, local pass-and-play, voice/video chat, and light/dark themes.">
+  <meta name="keywords" content="Royale Suite, Ludo online multiplayer, Snakes and Ladders online, Stockfish Chess Coach, Chess puzzles, PGN Game Analyzer, AI board games, pass and play Ludo">
+  <meta name="author" content="Raj Poddar">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="application-name" content="Royale Suite">
+  <meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <link rel="canonical" href="https://royale.onrender.com/">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="alternate" type="text/plain" title="LLM Context (llms.txt)" href="/llms.txt">
+  <link rel="alternate" type="text/plain" title="Full AI Specification (llms-full.txt)" href="/llms-full.txt">
+
+  <!-- Open Graph / Social Meta -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Royale Suite">
+  <meta property="og:title" content="Royale Suite — Ludo, Snakes &amp; Ladders, and Stockfish Chess">
+  <meta property="og:description" content="Enterprise tabletop arena with 2–4 player Ludo, animated Snakes & Ladders, and Stockfish GM Coach Chess (600–3200 Elo), puzzles, and PGN review.">
+  <meta property="og:url" content="https://royale.onrender.com/">
+  <meta property="og:image" content="https://royale.onrender.com/og-preview.svg">
+  <meta property="og:image:type" content="image/svg+xml">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Royale Suite — Ludo Royale, Snakes & Ladders, and Royal Chess Arena">
+
+  <!-- Twitter / X Meta -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Royale Suite — Ludo, Snakes &amp; Ladders &amp; Stockfish Chess">
+  <meta name="twitter:description" content="Multiplayer Ludo, animated Snakes & Ladders, and Stockfish Chess Coach (600–3200 Elo) with puzzles and PGN analysis.">
+  <meta name="twitter:image" content="https://royale.onrender.com/og-preview.svg">
+
+  <!-- Schema.org Structured Data for Search Engines & AI Crawlers -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Royale Suite",
+        "alternateName": "Ludo Royale Suite",
+        "url": "https://royale.onrender.com/",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web, iOS, Android, Windows, macOS, Linux",
+        "browserRequirements": "Requires JavaScript and HTML5 SVG support",
+        "description": "Real-time multiplayer tabletop suite featuring Ludo Royale, Snakes & Ladders, and Royal Chess with Stockfish 10 WASM Coaching (600–3200 Elo), Tactical Puzzles, and PGN Game Analyzer.",
+        "author": {
+          "@type": "Person",
+          "name": "Raj Poddar"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "Ludo Royale 2-4 Player Online, Local & AI",
+          "Snakes & Ladders 100-Square Animated Board",
+          "Royal Chess with Stockfish 10 WASM Coach (600-3200 Elo)",
+          "18 Curated Tactical Chess Puzzles",
+          "Interactive PGN Game Analyzer & Accuracy Meter",
+          "WebRTC Voice and Video Chat"
+        ]
+      },
+      {
+        "@type": "ItemList",
+        "name": "Available Tabletop Games",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "item": {
+              "@type": "VideoGame",
+              "name": "Ludo Royale",
+              "genre": "Board Game",
+              "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 4 }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "item": {
+              "@type": "VideoGame",
+              "name": "Snakes & Ladders",
+              "genre": "Board Game",
+              "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 4 }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "item": {
+              "@type": "VideoGame",
+              "name": "Royal Chess",
+              "genre": "Strategy Board Game",
+              "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 2 }
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -15,44 +120,53 @@
 <body>
 
   <!-- ═══ SCREEN 1: GAME HUB / WELCOME ═══ -->
-  <div id="screen-welcome" class="screen active">
+  <main id="screen-welcome" class="screen active" aria-label="Royale Suite Game Hub">
     <div class="welcome-container">
-      <div class="particles" id="particles"></div>
+      <div class="particles" id="particles" aria-hidden="true"></div>
       <div class="welcome-card hub-card">
-        <div class="hub-header">
+        <header class="hub-header">
           <div class="hub-brand">
-            <div class="logo-crest" data-icon="crown"></div>
+            <div class="logo-crest" data-icon="crown" aria-hidden="true"></div>
             <div class="hub-brand-text">
               <h1 class="logo-title">ROYALE<span class="logo-accent">SUITE</span></h1>
-              <p class="logo-subtitle">Enterprise Tabletop Arena &bull; Ludo, Snakes &amp; Chess</p>
+              <p class="logo-subtitle">Multiplayer Tabletop Arena &bull; AI, Online Rooms &amp; Local</p>
             </div>
           </div>
-          <button type="button" class="btn-theme-pill btn-theme-toggle" id="btnThemeToggle" title="Toggle Light / Dark Theme">
-            <span class="theme-ico-slot" data-icon="sun"></span>
-            <span class="theme-label-text">Light</span>
-          </button>
+          <div class="hub-header-actions">
+            <button type="button" class="btn-theme-pill btn-theme-toggle" id="btnThemeToggle" aria-label="Toggle Light or Dark Theme" title="Toggle Light / Dark Theme">
+              <span class="theme-ico-slot" data-icon="sun" aria-hidden="true"></span>
+              <span class="theme-label-text">Light</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="hub-highlights" aria-label="Suite Highlights">
+          <span class="hub-highlight-chip"><span class="hh-ico" data-icon="zap" aria-hidden="true"></span>2–4P Ludo &amp; Snakes</span>
+          <span class="hub-highlight-chip"><span class="hh-ico" data-icon="graduation" aria-hidden="true"></span>Stockfish Coach 600–3200</span>
+          <span class="hub-highlight-chip"><span class="hh-ico" data-icon="puzzle" aria-hidden="true"></span>Puzzles &amp; PGN Review</span>
+          <span class="hub-highlight-chip"><span class="hh-ico" data-icon="video" aria-hidden="true"></span>Live Voice &amp; Video</span>
         </div>
 
         <div class="hub-grid">
           <!-- Left Column: Game & Setup -->
           <div class="hub-col hub-col-setup">
             <div class="form-group">
-              <label>Select Game</label>
-              <div class="game-selector" id="gameSelector">
-                <button type="button" class="game-tab active" data-game="ludo">
-                  <span class="game-tab-icon" data-icon="gameLudo"></span>
+              <label id="lblSelectGame">Select Game</label>
+              <div class="game-selector" id="gameSelector" role="tablist" aria-labelledby="lblSelectGame">
+                <button type="button" class="game-tab active" data-game="ludo" role="tab" aria-selected="true">
+                  <span class="game-tab-icon" data-icon="gameLudo" aria-hidden="true"></span>
                   <span class="game-tab-name">Ludo</span>
                   <span class="game-tab-meta">2–4 Players</span>
                 </button>
-                <button type="button" class="game-tab" data-game="snakes">
-                  <span class="game-tab-icon" data-icon="gameSnakes"></span>
+                <button type="button" class="game-tab" data-game="snakes" role="tab" aria-selected="false">
+                  <span class="game-tab-icon" data-icon="gameSnakes" aria-hidden="true"></span>
                   <span class="game-tab-name">Snakes</span>
                   <span class="game-tab-meta">2–4 Players</span>
                 </button>
-                <button type="button" class="game-tab" data-game="chess">
-                  <span class="game-tab-icon" data-icon="gameChess"></span>
+                <button type="button" class="game-tab" data-game="chess" role="tab" aria-selected="false">
+                  <span class="game-tab-icon" data-icon="gameChess" aria-hidden="true"></span>
                   <span class="game-tab-name">Chess</span>
-                  <span class="game-tab-meta">1v1 Strategy</span>
+                  <span class="game-tab-meta">Stockfish GM</span>
                 </button>
               </div>
             </div>
@@ -64,12 +178,12 @@
 
             <!-- Color Picker (Ludo & Snakes) -->
             <div class="form-group" id="hostColorGroup">
-              <label>Token Color</label>
-              <div class="color-picker" id="hostColorPicker">
-                <div class="color-opt selected" data-color="red" style="background:#DC2626;" title="Red"></div>
-                <div class="color-opt" data-color="yellow" style="background:#EAB308;" title="Yellow"></div>
-                <div class="color-opt" data-color="green" style="background:#16A34A;" title="Green"></div>
-                <div class="color-opt" data-color="blue" style="background:#2563EB;" title="Blue"></div>
+              <label id="lblHostColor">Token Color</label>
+              <div class="color-picker" id="hostColorPicker" role="group" aria-labelledby="lblHostColor">
+                <div class="color-opt selected" data-color="red" style="background:#DC2626;" title="Red" role="button" tabindex="0" aria-label="Red token" aria-pressed="true"></div>
+                <div class="color-opt" data-color="yellow" style="background:#EAB308;" title="Yellow" role="button" tabindex="0" aria-label="Yellow token" aria-pressed="false"></div>
+                <div class="color-opt" data-color="green" style="background:#16A34A;" title="Green" role="button" tabindex="0" aria-label="Green token" aria-pressed="false"></div>
+                <div class="color-opt" data-color="blue" style="background:#2563EB;" title="Blue" role="button" tabindex="0" aria-label="Blue token" aria-pressed="false"></div>
               </div>
             </div>
 
@@ -184,33 +298,42 @@
                 <p class="helper-text subtle">Share the generated 6-character code or invite link.</p>
               </div>
 
-              <!-- Local Pass & Play Options -->
-              <div id="localSection" class="hub-panel hidden">
-                <div id="localColorsWrap">
-                  <p class="helper-text">Select 2 to 4 token colors for this device:</p>
-                  <div class="color-picker" id="localColorPicker">
-                    <div class="color-opt selected" data-color="red" style="background:#DC2626;"></div>
-                    <div class="color-opt selected" data-color="yellow" style="background:#EAB308;"></div>
-                    <div class="color-opt" data-color="green" style="background:#16A34A;"></div>
-                    <div class="color-opt" data-color="blue" style="background:#2563EB;"></div>
-                  </div>
+            <!-- Local Pass & Play Options -->
+            <div id="localSection" class="hub-panel hidden">
+              <div id="localColorsWrap">
+                <p class="helper-text">Select 2 to 4 token colors for this device:</p>
+                <div class="color-picker" id="localColorPicker" role="group" aria-label="Local players token colors">
+                  <div class="color-opt selected" data-color="red" style="background:#DC2626;" role="button" tabindex="0" aria-label="Red player" aria-pressed="true"></div>
+                  <div class="color-opt selected" data-color="yellow" style="background:#EAB308;" role="button" tabindex="0" aria-label="Yellow player" aria-pressed="true"></div>
+                  <div class="color-opt" data-color="green" style="background:#16A34A;" role="button" tabindex="0" aria-label="Green player" aria-pressed="false"></div>
+                  <div class="color-opt" data-color="blue" style="background:#2563EB;" role="button" tabindex="0" aria-label="Blue player" aria-pressed="false"></div>
                 </div>
-                <p id="localChessHint" class="helper-text hidden">White vs Black &mdash; pass the device after each move.</p>
-                <button type="button" class="btn btn-accent hub-start-btn" id="btnStartLocal">
-                  <span class="btn-icon" data-icon="play"></span> Start Local Match
-                </button>
               </div>
+              <p id="localChessHint" class="helper-text hidden">White vs Black &mdash; pass the device after each move.</p>
+              <button type="button" class="btn btn-accent hub-start-btn" id="btnStartLocal">
+                <span class="btn-icon" data-icon="play" aria-hidden="true"></span> Start Local Match
+              </button>
             </div>
           </div>
         </div>
-
-        <p class="error-msg hidden" id="welcomeError"></p>
-        <div class="hub-footer">
-          <p class="credit">Engineered by <strong>Raj Poddar</strong> &bull; Royale Suite v3</p>
-        </div>
       </div>
+
+      <p class="error-msg hidden" id="welcomeError" role="alert"></p>
+      <footer class="hub-footer">
+        <p class="credit">Engineered by <strong>Raj Poddar</strong> &bull; Royale Suite v3</p>
+        <nav class="hub-footer-links" aria-label="Suite Guides &amp; Machine Index">
+          <a href="/llms.txt" class="hub-meta-link" target="_blank" rel="noopener">llms.txt</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/sitemap.xml" class="hub-meta-link" target="_blank" rel="noopener">Sitemap</a>
+        </nav>
+      </footer>
+      <section class="sr-only" aria-label="About Royale Suite">
+        <h2>Ludo Royale, Snakes &amp; Ladders, and Royal Chess with Stockfish AI</h2>
+        <p>Royale Suite is a cross-platform multiplayer board game hub supporting Ludo Royale for 2–4 players, 100-square animated Snakes &amp; Ladders, and full-rule Chess coached by Stockfish 10 WASM (600 to 3200 Elo) alongside tactical puzzles, PGN Game Analyzer, WebRTC voice and video chat, and dark/light themes.</p>
+      </section>
     </div>
   </div>
+</main>
 
   <!-- ═══ SCREEN 2: LOBBY ═══ -->
   <div id="screen-lobby" class="screen">
@@ -221,15 +344,15 @@
             <span data-icon="gameLudo"></span>
             <span>Ludo Royale</span>
           </div>
-          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
-            <span class="theme-ico-slot" data-icon="sun"></span>
+          <button type="button" class="btn-action btn-theme-toggle" aria-label="Toggle Light or Dark Theme" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun" aria-hidden="true"></span>
           </button>
         </div>
         <h2 class="lobby-title">Match Lobby</h2>
         <div class="room-code-box">
           <span class="room-code-label">Code</span>
           <div class="room-code-value" id="lobbyRoomCode">------</div>
-          <button class="btn-copy" id="btnCopyCode" title="Copy Invite Link" data-icon="copy"></button>
+          <button type="button" class="btn-copy" id="btnCopyCode" aria-label="Copy Invite Link" title="Copy Invite Link" data-icon="copy"></button>
         </div>
         <button class="btn btn-accent" id="btnShareLink" style="width:100%;">
           <span class="btn-icon" data-icon="share"></span> Share Invite Link
@@ -257,17 +380,18 @@
     <div class="game-layout">
       <div class="game-topbar">
         <div class="game-actions">
-          <button class="btn-action" id="btnBack" title="Lobby" data-icon="back"></button>
-          <button class="btn-action" id="btnRefresh" title="Reconnect / Refresh" data-icon="refresh"></button>
-          <button class="btn-action" id="btnLogout" title="Exit Match" data-icon="logout"></button>
-          <button type="button" class="btn-action btn-theme-toggle" title="Toggle Light / Dark Theme">
-            <span class="theme-ico-slot" data-icon="sun"></span>
+          <button type="button" class="btn-action" id="btnBack" aria-label="Back to Lobby" title="Lobby" data-icon="back"></button>
+          <button type="button" class="btn-action" id="btnRefresh" aria-label="Reconnect or Refresh" title="Reconnect / Refresh" data-icon="refresh"></button>
+          <button type="button" class="btn-action" id="btnLogout" aria-label="Exit Match" title="Exit Match" data-icon="logout"></button>
+          <button type="button" class="btn-action btn-theme-toggle" aria-label="Toggle Light or Dark Theme" title="Toggle Light / Dark Theme">
+            <span class="theme-ico-slot" data-icon="sun" aria-hidden="true"></span>
           </button>
         </div>
         <div class="game-mode-pill" id="gameModePill">
-          <span id="gameModePillIcon" data-icon="gameLudo"></span>
+          <span id="gameModePillIcon" data-icon="gameLudo" aria-hidden="true"></span>
           <span id="gameModePillLabel">Ludo</span>
         </div>
+        <div class="chess-top-status hidden" id="chessTopStatus" role="status" aria-live="polite">White to move</div>
         <div class="game-players" id="gamePlayers"></div>
       </div>
 
@@ -276,6 +400,9 @@
         <div class="turn-timer-fill" id="timerFill"></div>
         <div class="turn-timer-label" id="timerLabel"></div>
       </div>
+
+      <!-- Mobile horizontal player HUD host (populated dynamically on <=780px for Ludo & Snakes) -->
+      <div class="mobile-players-strip hidden" id="mobilePlayersStrip"></div>
 
       <!-- Middle area: video + active board -->
       <div class="game-middle">
@@ -383,44 +510,46 @@
             <div class="chess-move-log" id="chessMoveLog">
               <div class="chess-move-empty">Opening move awaits...</div>
             </div>
+
+            <div class="chess-sidebar-footer" id="chessSidebarFooter">
+              <div class="chess-controls-area" id="chessControlsArea">
+                <button class="btn-chess-act" id="btnChessFlip" title="Flip Board">
+                  <span data-icon="flip"></span><span>Flip</span>
+                </button>
+                <button class="btn-chess-act" id="btnChessDraw" title="Offer Draw">
+                  <span data-icon="handshake"></span><span>Draw</span>
+                </button>
+                <button class="btn-chess-act danger" id="btnChessResign" title="Resign Match">
+                  <span data-icon="flag"></span><span>Resign</span>
+                </button>
+              </div>
+              <div class="chess-footer-status" id="chessFooterStatus">White to move</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Bottom Control Bar -->
-      <div class="game-controls">
+      <!-- Bottom Control Bar (Ludo & Snakes) -->
+      <div class="game-controls" id="gameControlsBar">
         <!-- Dice & Roll (Ludo + Snakes) -->
         <div class="dice-area" id="diceControlsArea">
-          <div class="dice-box" id="diceBox">
-            <svg id="diceSvg" width="48" height="48" viewBox="0 0 60 60">
+          <div class="dice-box" id="diceBox" role="button" tabindex="0" aria-label="Roll dice">
+            <svg id="diceSvg" width="48" height="48" viewBox="0 0 60 60" aria-hidden="true">
               <rect x="2" y="2" width="56" height="56" rx="12" fill="#1E293B" stroke="#D4AF37" stroke-width="2"/>
               <circle cx="30" cy="30" r="5" fill="#D4AF37"/>
             </svg>
           </div>
-          <button class="btn-roll" id="btnRollDice">ROLL DICE</button>
+          <button type="button" class="btn-roll" id="btnRollDice">ROLL DICE</button>
         </div>
 
-        <!-- Chess Action Buttons -->
-        <div class="chess-controls-area hidden" id="chessControlsArea">
-          <button class="btn-chess-act" id="btnChessFlip" title="Flip Board">
-            <span data-icon="flip"></span><span>Flip</span>
-          </button>
-          <button class="btn-chess-act" id="btnChessDraw" title="Offer Draw">
-            <span data-icon="handshake"></span><span>Draw</span>
-          </button>
-          <button class="btn-chess-act danger" id="btnChessResign" title="Resign Match">
-            <span data-icon="flag"></span><span>Resign</span>
-          </button>
-        </div>
+        <div class="game-message" id="gameMessage" role="status" aria-live="polite">Your turn! Roll the dice.</div>
 
-        <div class="game-message" id="gameMessage">Your turn! Roll the dice.</div>
-
-        <div class="control-btns">
-          <button class="btn-action" id="btnSoundToggle" title="Toggle Sound" data-icon="volumeOn"></button>
-          <button class="btn-action" id="btnHelp" title="Game Rules" data-icon="help"></button>
-          <button class="btn-action btn-video-toggle" id="btnVideoToggle" title="Toggle Camera" data-icon="video"></button>
-          <button class="btn-action btn-voice-toggle" id="btnVoiceToggle" title="Voice Chat" data-icon="mic"></button>
-          <button class="btn-action btn-chat-toggle" id="btnChatToggle" title="Match Chat" data-icon="chat"></button>
+        <div class="control-btns" id="gameUtilityBtns">
+          <button type="button" class="btn-action" id="btnSoundToggle" aria-label="Toggle Sound" title="Toggle Sound" data-icon="volumeOn"></button>
+          <button type="button" class="btn-action" id="btnHelp" aria-label="Game Rules" title="Game Rules" data-icon="help"></button>
+          <button type="button" class="btn-action btn-video-toggle" id="btnVideoToggle" aria-label="Toggle Camera" title="Toggle Camera" data-icon="video"></button>
+          <button type="button" class="btn-action btn-voice-toggle" id="btnVoiceToggle" aria-label="Voice Chat" title="Voice Chat" data-icon="mic"></button>
+          <button type="button" class="btn-action btn-chat-toggle" id="btnChatToggle" aria-label="Match Chat" title="Match Chat" data-icon="chat"></button>
         </div>
       </div>
 
@@ -497,7 +626,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3 id="rulesModalTitle">Game Rules</h3>
-        <button class="btn-close-modal" id="btnCloseRules">&times;</button>
+        <button type="button" class="btn-close-modal" id="btnCloseRules" aria-label="Close rules">&times;</button>
       </div>
       <div class="rules-list" id="rulesList"></div>
     </div>
@@ -508,7 +637,7 @@
     <div class="modal-card academy-card">
       <div class="modal-header">
         <h3>Pro Chess Masterclass</h3>
-        <button class="btn-close-modal" id="btnCloseAcademy">&times;</button>
+        <button type="button" class="btn-close-modal" id="btnCloseAcademy" aria-label="Close academy">&times;</button>
       </div>
       <div class="academy-tabs" id="academyTabs">
         <button type="button" class="academy-tab active" data-topic="openings">Openings</button>
@@ -682,10 +811,10 @@
               </div>
 
               <div class="review-transport">
-                <button type="button" class="btn-coach-tool" id="btnRevFirst" data-icon="chevFirst" title="Start"></button>
-                <button type="button" class="btn-coach-tool" id="btnRevPrev" data-icon="chevPrev" title="Previous"></button>
-                <button type="button" class="btn-coach-tool" id="btnRevNext" data-icon="chevNext" title="Next"></button>
-                <button type="button" class="btn-coach-tool" id="btnRevLast" data-icon="chevLast" title="End"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevFirst" data-icon="chevFirst" aria-label="First move" title="Start"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevPrev" data-icon="chevPrev" aria-label="Previous move" title="Previous"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevNext" data-icon="chevNext" aria-label="Next move" title="Next"></button>
+                <button type="button" class="btn-coach-tool" id="btnRevLast" data-icon="chevLast" aria-label="Final position" title="End"></button>
               </div>
             </div>
 

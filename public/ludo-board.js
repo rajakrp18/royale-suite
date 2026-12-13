@@ -116,31 +116,42 @@ window.LudoBoard = (function () {
         x: bx, y: by, width: sz, height: sz,
         fill: `url(#baseGrad-${color})`, rx: 8,
       }));
-      // Inner recessed ivory dock
+      // Subtle top gloss & crisp inner recessed ivory dock
+      baseGroup.appendChild(el('rect', {
+        x: bx + 2, y: by + 2, width: sz - 4, height: sz - 4,
+        fill: 'none', stroke: 'rgba(255,255,255,0.22)', 'stroke-width': 1.2, rx: 7,
+      }));
       baseGroup.appendChild(el('rect', {
         x: bx + ins, y: by + ins, width: sz - ins * 2, height: sz - ins * 2,
-        fill: '#FAF8F5', rx: 14, stroke: 'rgba(255,255,255,0.45)', 'stroke-width': 2,
+        fill: '#FAF8F5', rx: 14, stroke: 'rgba(255,255,255,0.55)', 'stroke-width': 2.2,
       }));
 
       for (const [r, c] of HOME_BASE[color]) {
         const [x, y] = gp(r, c);
         const cx = x + CELL / 2, cy = y + CELL / 2;
         baseGroup.appendChild(el('circle', {
-          cx, cy, r: 15, fill: '#EAE4D7', stroke: col.dk, 'stroke-width': 1.2, opacity: 0.9,
+          cx, cy, r: 15.5, fill: '#EAE4D7', stroke: col.dk, 'stroke-width': 1.3, opacity: 0.92,
         }));
         baseGroup.appendChild(el('circle', {
-          cx, cy, r: 11.5, fill: '#FFFFFF', stroke: col.bg, 'stroke-width': 1.2, opacity: 0.85,
+          cx, cy, r: 11.8, fill: '#FFFFFF', stroke: col.bg, 'stroke-width': 1.3, opacity: 0.9,
         }));
       }
 
+      // Contrasty backdrop pill behind player name so white text reads crisply on Yellow/Green/Red/Blue
+      baseGroup.appendChild(el('rect', {
+        id: `playerNameBg-${color}`,
+        x: bx + 8, y: by + 6, width: sz - 16, height: 22, rx: 11,
+        fill: 'rgba(15, 23, 42, 0.42)', stroke: 'rgba(255, 255, 255, 0.25)', 'stroke-width': 0.8,
+        style: 'pointer-events: none;',
+      }));
       const nameText = el('text', {
         id: `playerName-${color}`,
-        x: bx + 14, y: by + 18,
-        'text-anchor': 'start', 'dominant-baseline': 'middle',
-        'font-size': 13, 'font-weight': '700', 'font-family': 'Inter, system-ui, sans-serif',
-        'letter-spacing': '0.4px',
+        x: bx + sz / 2, y: by + 17.5,
+        'text-anchor': 'middle', 'dominant-baseline': 'middle',
+        'font-size': 12.5, 'font-weight': '800', 'font-family': 'Inter, system-ui, sans-serif',
+        'letter-spacing': '0.35px',
         fill: '#FFFFFF',
-        style: 'text-shadow: 0 1px 3px rgba(0,0,0,0.65); pointer-events: none;',
+        style: 'text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none;',
       });
       baseGroup.appendChild(nameText);
       svg.appendChild(baseGroup);
@@ -261,15 +272,20 @@ window.LudoBoard = (function () {
     });
 
     if (moveable) {
-      const pulse = el('circle', {
-        cx: 0, cy: 0, r: 17, fill: 'none', stroke: '#FFFFFF', 'stroke-width': 2.5, opacity: 0.9,
+      const outerHalo = el('circle', {
+        cx: 0, cy: 0, r: 18, fill: 'none', stroke: '#FDE047', 'stroke-width': 2.8, opacity: 0.92,
       });
-      pulse.appendChild(el('animate', { attributeName: 'r', values: '15;21;15', dur: '0.85s', repeatCount: 'indefinite' }));
-      pulse.appendChild(el('animate', { attributeName: 'opacity', values: '0.95;0.25;0.95', dur: '0.85s', repeatCount: 'indefinite' }));
+      outerHalo.appendChild(el('animate', { attributeName: 'r', values: '15.5;21.5;15.5', dur: '0.85s', repeatCount: 'indefinite' }));
+      outerHalo.appendChild(el('animate', { attributeName: 'opacity', values: '0.98;0.28;0.98', dur: '0.85s', repeatCount: 'indefinite' }));
+      g.appendChild(outerHalo);
+
+      const pulse = el('circle', {
+        cx: 0, cy: 0, r: 16, fill: 'none', stroke: '#FFFFFF', 'stroke-width': 2.2, opacity: 0.9,
+      });
       g.appendChild(pulse);
 
       g.appendChild(el('circle', {
-        cx: 0, cy: 0, r: 16, fill: col.glow, opacity: 0.55,
+        cx: 0, cy: 0, r: 16, fill: col.glow, opacity: 0.58,
       }));
     }
 
@@ -305,9 +321,9 @@ window.LudoBoard = (function () {
       fill: 'rgba(255,255,255,0.68)',
     }));
 
-    // Invisible click target (generous hit area)
+    // Invisible click target (generous mobile thumb hit area)
     g.appendChild(el('circle', {
-      cx: 0, cy: 0, r: 18,
+      cx: 0, cy: 0, r: 22,
       fill: 'transparent',
       cursor: moveable ? 'pointer' : 'default',
       'data-token-id': tokenId,
@@ -404,20 +420,26 @@ window.LudoBoard = (function () {
         const isCurrentPlayer = GS.isLocalGame ? (item.pi === GS.currentTurn) : (item.pi === GS.myIndex);
         const moveable = isMyTurn && isCurrentPlayer && GS.validMoveTokens.includes(item.ti);
 
-        const pawnGroup = el('g', {});
+        const pawnGroup = el('g', {
+          class: moveable ? 'svg-token-btn is-moveable' : 'svg-token',
+        });
         drawToken(pawnGroup, item.cx + ox, item.cy + oy, item.color, moveable, item.ti, scale);
 
         if (moveable && onTokenClick) {
           pawnGroup.style.cursor = 'pointer';
-          pawnGroup.addEventListener('click', (e) => {
-            e.stopPropagation();
-            onTokenClick(item.ti);
-          });
-          pawnGroup.addEventListener('touchstart', (e) => {
+          pawnGroup.setAttribute('role', 'button');
+          pawnGroup.setAttribute('tabindex', '0');
+          pawnGroup.setAttribute('aria-label', `Move ${item.color} piece ${item.ti + 1}`);
+          const activate = (e) => {
             e.preventDefault();
             e.stopPropagation();
             onTokenClick(item.ti);
-          }, { passive: false });
+          };
+          pawnGroup.addEventListener('click', activate);
+          pawnGroup.addEventListener('touchstart', activate, { passive: false });
+          pawnGroup.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') activate(e);
+          });
         }
         group.appendChild(pawnGroup);
       });

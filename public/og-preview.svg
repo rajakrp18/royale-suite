@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="ogBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+    <linearGradient id="ogGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <linearGradient id="ogGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#81B64C"/>
+      <stop offset="100%" stop-color="#4D7C0F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#ogBg)"/>
+  <circle cx="220" cy="120" r="260" fill="#F59E0B" opacity="0.08"/>
+  <circle cx="980" cy="510" r="280" fill="#2563EB" opacity="0.09"/>
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="none" stroke="url(#ogGold)" stroke-opacity="0.32" stroke-width="2"/>
+
+  <!-- Crown Badge -->
+  <rect x="92" y="102" width="76" height="76" rx="18" fill="#1E293B" stroke="url(#ogGold)" stroke-width="2.5"/>
+  <path d="M108 152L104 127L118 139L130 120L142 139L156 127L152 152H108Z" fill="url(#ogGold)"/>
+  <rect x="108" y="155" width="44" height="5" rx="2.5" fill="url(#ogGold)"/>
+
+  <text x="190" y="136" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="700" fill="#FDE68A" letter-spacing="3">ENTERPRISE TABLETOP ARENA</text>
+  <text x="188" y="182" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="800" fill="#F8FAFC" letter-spacing="2">ROYALE <tspan fill="#F59E0B">SUITE</tspan></text>
+
+  <text x="92" y="250" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" fill="#CBD5E1">
+    Play Ludo, Snakes &amp; Ladders, and Royal Chess Online, Local, or vs AI
+  </text>
+
+  <!-- 3 Feature Cards -->
+  <g transform="translate(92, 300)">
+    <rect width="320" height="190" rx="18" fill="#111827" stroke="#DC2626" stroke-opacity="0.45" stroke-width="2"/>
+    <circle cx="48" cy="48" r="14" fill="#DC2626"/><circle cx="72" cy="48" r="14" fill="#16A34A"/>
+    <circle cx="48" cy="72" r="14" fill="#2563EB"/><circle cx="72" cy="72" r="14" fill="#EAB308"/>
+    <text x="32" y="128" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="800" fill="#F8FAFC">Ludo Royale</text>
+    <text x="32" y="160" font-family="Inter, system-ui, sans-serif" font-size="18" fill="#94A3B8">2–4 Players • Safe Stars &amp; AI Bots</text>
+  </g>
+
+  <g transform="translate(440, 300)">
+    <rect width="320" height="190" rx="18" fill="#111827" stroke="#10B981" stroke-opacity="0.45" stroke-width="2"/>
+    <rect x="34" y="34" width="52" height="52" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+    <path d="M44 72L74 44" stroke="#92400E" stroke-width="5" stroke-linecap="round"/>
+    <text x="32" y="128" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="800" fill="#F8FAFC">Snakes &amp; Ladders</text>
+    <text x="32" y="160" font-family="Inter, system-ui, sans-serif" font-size="18" fill="#94A3B8">100-Square Race • Animated Glides</text>
+  </g>
+
+  <g transform="translate(788, 300)">
+    <rect width="320" height="190" rx="18" fill="#111827" stroke="url(#ogGreen)" stroke-width="2.2"/>
+    <rect x="34" y="34" width="26" height="26" fill="#EEEED2"/><rect x="60" y="34" width="26" height="26" fill="#739552"/>
+    <rect x="34" y="60" width="26" height="26" fill="#739552"/><rect x="60" y="60" width="26" height="26" fill="#EEEED2"/>
+    <text x="32" y="128" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="800" fill="#F8FAFC">Royal Chess</text>
+    <text x="32" y="160" font-family="Inter, system-ui, sans-serif" font-size="18" fill="#A3E635">Stockfish Coach • Puzzles • Analyzer</text>
+  </g>
+
+  <text x="92" y="546" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="600" fill="#94A3B8">
+    Engineered by Raj Poddar • WebSockets + WebRTC Voice/Video • Light &amp; Dark Themes
+  </text>
+</svg>
