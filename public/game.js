@@ -445,6 +445,70 @@ function recordGameResult(iWon, isDraw = false) {
   return s;
 }
 
+function formatChessOutcomeReason(resultReason) {
+  const reasons = {
+    checkmate: 'Victory by Checkmate',
+    stalemate: 'Draw by Stalemate',
+    insufficient: 'Draw — Insufficient Material',
+    threefold: 'Draw by Threefold Repetition',
+    fiftyMove: 'Draw by 50-Move Rule',
+    resign: 'Victory by Resignation',
+    agreement: 'Draw by Mutual Agreement',
+  };
+  return reasons[resultReason] || 'Chess match complete';
+}
+
+function showChessResultOverlay(winnerName, winnerColor, winnerIndex, resultReason, gameState) {
+  const overlay = document.getElementById('chessResultOverlay');
+  if (!overlay) return;
+
+  const isDraw = winnerIndex === 'draw';
+  const iWon = !isDraw && (winnerIndex === GS.myIndex || GS.isLocalGame);
+  const stats = recordGameResult(iWon, isDraw);
+
+  const badge = document.getElementById('chessResultBadge');
+  if (badge) {
+    badge.className = `chess-result-badge ${isDraw ? 'draw' : (iWon ? 'win' : 'loss')}`;
+    badge.innerHTML = window.RoyaleIcons?.[isDraw ? 'handshake' : 'trophy'] || '';
+  }
+
+  const titleEl = document.getElementById('chessResultTitle');
+  if (titleEl) {
+    titleEl.textContent = isDraw ? 'Match Drawn' : `${winnerName} Wins!`;
+  }
+
+  const subEl = document.getElementById('chessResultSub');
+  if (subEl) subEl.textContent = formatChessOutcomeReason(resultReason);
+
+  const metaEl = document.getElementById('chessResultMeta');
+  if (metaEl) {
+    const movesCount = Math.ceil((gameState?.moveHistory?.length || 0) / 2);
+    const opening = gameState?.opening || 'Standard';
+    const winRate = stats.games > 0 ? Math.round((stats.wins / stats.games) * 100) : 0;
+    metaEl.innerHTML = `
+      <span class="cr-chip"><strong>${movesCount}</strong> Moves</span>
+      <span class="cr-chip">${esc(opening)}</span>
+      <span class="cr-chip">Win Rate <strong>${winRate}%</strong></span>
+    `;
+  }
+
+  const revBtn = document.getElementById('btnChessResultReview');
+  if (revBtn) revBtn.classList.toggle('hidden', !lastFinishedChessMatch);
+
+  document.getElementById('chessControlsArea')?.classList.add('hidden');
+  const postBar = document.getElementById('chessPostGameBar');
+  if (postBar) {
+    postBar.classList.remove('hidden');
+    document.getElementById('btnChessPostReview')?.classList.toggle('hidden', !lastFinishedChessMatch);
+  }
+
+  overlay.classList.remove('hidden');
+}
+
+function hideChessResultOverlay() {
+  document.getElementById('chessResultOverlay')?.classList.add('hidden');
+}
+
 function showWinnerScreen(winnerName, winnerColor, winnerIndex, resultReason, gameState) {
   const isDraw = winnerIndex === 'draw';
   const iWon = !isDraw && (winnerIndex === GS.myIndex || GS.isLocalGame);
@@ -457,16 +521,7 @@ function showWinnerScreen(winnerName, winnerColor, winnerIndex, resultReason, ga
   const sub = document.getElementById('winnerSubtitle');
   if (sub) {
     if (GS.gameType === 'chess') {
-      const reasons = {
-        checkmate: 'Victory by Checkmate',
-        stalemate: 'Draw by Stalemate',
-        insufficient: 'Draw — Insufficient Material',
-        threefold: 'Draw by Threefold Repetition',
-        fiftyMove: 'Draw by 50-Move Rule',
-        resign: 'Victory by Resignation',
-        agreement: 'Draw by Mutual Agreement',
-      };
-      sub.textContent = reasons[resultReason] || 'Chess match complete';
+      sub.textContent = formatChessOutcomeReason(resultReason);
     } else if (GS.gameType === 'snakes') {
       sub.textContent = 'Reached Square 100!';
     } else {
@@ -938,6 +993,15 @@ socket.on('gameOver', ({ winner, winnerName, winnerColor, resultReason, gameStat
     const revBtn = document.getElementById('btnReviewWinnerGame');
     if (revBtn) revBtn.classList.toggle('hidden', !lastFinishedChessMatch);
 
+    if (GS.gameType === 'chess') {
+      if (gameState) GS.chess = gameState;
+      updateGamePlayers();
+      window.ChessBoard.render(GS, handleChessMove);
+      updateChessTurnMessage();
+      showChessResultOverlay(winnerName, winnerColor, winner, resultReason, gameState);
+      return;
+    }
+
     showScreen('winner');
     showWinnerScreen(winnerName, winnerColor, winner, resultReason, gameState);
     startConfetti();
@@ -1038,9 +1102,46 @@ document.getElementById('btnOpenAnalyzer')?.addEventListener('click', () => {
 document.getElementById('btnReviewWinnerGame')?.addEventListener('click', () => {
   SFX.init();
   if (lastFinishedChessMatch) {
-    window.ChessStudio?.openAnalyzer(socket, showScreen, lastFinishedChessMatch);
+    window.ChessStudio?.openAnalyzer(socket, showScreen, lastFinishedChessMatch, 'welcome');
   }
 });
+
+function openFinishedChessReview() {
+  SFX.init();
+  if (!lastFinishedChessMatch) {
+    showToast('No finished moves recorded yet.');
+    return;
+  }
+  hideChessResultOverlay();
+  window.ChessStudio?.openAnalyzer(socket, showScreen, lastFinishedChessMatch, 'game');
+}
+
+document.getElementById('btnCloseChessResult')?.addEventListener('click', hideChessResultOverlay);
+document.getElementById('chessResultOverlay')?.addEventListener('click', (e) => {
+  if (e.target?.id === 'chessResultOverlay') hideChessResultOverlay();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.getElementById('chessResultOverlay')?.classList.contains('hidden')) {
+    hideChessResultOverlay();
+  }
+});
+document.getElementById('btnChessResultReview')?.addEventListener('click', openFinishedChessReview);
+document.getElementById('btnChessPostReview')?.addEventListener('click', openFinishedChessReview);
+document.getElementById('btnChessPostResult')?.addEventListener('click', () => {
+  document.getElementById('chessResultOverlay')?.classList.remove('hidden');
+});
+document.getElementById('btnChessPostFlip')?.addEventListener('click', () => {
+  if (GS.gameType === 'chess') window.ChessBoard.flipBoard(GS, handleChessMove);
+});
+document.getElementById('btnChessResultRematch')?.addEventListener('click', () => {
+  hideChessResultOverlay();
+  socket.emit('rematch', null, (r) => { if (!r?.success) showToast('Failed to start rematch.'); });
+});
+document.getElementById('btnChessPostRematch')?.addEventListener('click', () => {
+  hideChessResultOverlay();
+  socket.emit('rematch', null, (r) => { if (!r?.success) showToast('Failed to start rematch.'); });
+});
+document.getElementById('btnChessResultHub')?.addEventListener('click', () => { clearSession(); window.location.href = '/'; });
 
 document.querySelectorAll('#gameSelector .game-tab').forEach(tab => {
   tab.addEventListener('click', () => {
@@ -1406,11 +1507,13 @@ function initGameScreen() {
   const isChess = GS.gameType === 'chess';
 
   syncGameResponsiveLayout();
+  hideChessResultOverlay();
 
   document.getElementById('svgBoardWrapper').classList.toggle('hidden', isChess);
   document.getElementById('chessArena').classList.toggle('hidden', !isChess);
   document.getElementById('diceControlsArea').classList.toggle('hidden', isChess);
   document.getElementById('chessControlsArea').classList.toggle('hidden', !isChess);
+  document.getElementById('chessPostGameBar')?.classList.add('hidden');
   document.getElementById('chessTopStatus')?.classList.toggle('hidden', !isChess);
   document.getElementById('btnChessDraw')?.classList.toggle('hidden', GS.hasBots || GS.isLocalGame);
 
@@ -1462,22 +1565,34 @@ function initGameScreen() {
 
 function updateChessTurnMessage() {
   if (!GS.chess) return;
-  const sideLabel = GS.chess.turn === 'w' ? 'White' : 'Black';
-  const activeP = GS.players[GS.currentTurn];
-  const isMyTurn = GS.isLocalGame || GS.currentTurn === GS.myIndex;
-  const checkNote = GS.chess.inCheck ? ' • CHECK!' : '';
 
   let htmlMsg;
   let isHtml = false;
   let highlight = false;
-  if (activeP?.isBot && !isMyTurn) {
-    htmlMsg = `${esc(activeP.name)} thinking<span class="bot-dots"><span class="bot-dot"></span><span class="bot-dot"></span><span class="bot-dot"></span></span>`;
-    isHtml = true;
-  } else if (isMyTurn) {
-    htmlMsg = `${sideLabel} to move${checkNote}`;
-    highlight = true;
+
+  if (GS.chess.winner !== null) {
+    if (GS.chess.winner === 'draw') {
+      htmlMsg = `Draw (${GS.chess.resultReason || 'Game Over'})`;
+    } else {
+      const winnerName = GS.players[GS.chess.winner]?.name || (GS.chess.winner === 0 ? 'White' : 'Black');
+      const reasonWord = GS.chess.resultReason === 'resign' ? 'Resignation' : 'Checkmate';
+      htmlMsg = `${reasonWord} • ${winnerName} Won`;
+    }
   } else {
-    htmlMsg = `${activeP?.name || sideLabel} to move${checkNote}`;
+    const sideLabel = GS.chess.turn === 'w' ? 'White' : 'Black';
+    const activeP = GS.players[GS.currentTurn];
+    const isMyTurn = GS.isLocalGame || GS.currentTurn === GS.myIndex;
+    const checkNote = GS.chess.inCheck ? ' • CHECK!' : '';
+
+    if (activeP?.isBot && !isMyTurn) {
+      htmlMsg = `${esc(activeP.name)} thinking<span class="bot-dots"><span class="bot-dot"></span><span class="bot-dot"></span><span class="bot-dot"></span></span>`;
+      isHtml = true;
+    } else if (isMyTurn) {
+      htmlMsg = `${sideLabel} to move${checkNote}`;
+      highlight = true;
+    } else {
+      htmlMsg = `${activeP?.name || sideLabel} to move${checkNote}`;
+    }
   }
 
   if (isHtml) setMsg(htmlMsg, true);

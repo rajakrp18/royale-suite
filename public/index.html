@@ -444,6 +444,28 @@
               <div class="chess-board-stage">
                 <div class="chess-board-grid theme-green" id="chessBoardEl"></div>
                 <svg class="chess-arrow-overlay" id="chessArrowOverlay" viewBox="0 0 800 800"></svg>
+
+                <!-- Dismissible Chess.com-style Result Card (close with × to inspect board & notation) -->
+                <div class="chess-result-overlay hidden" id="chessResultOverlay" role="dialog" aria-modal="false" aria-labelledby="chessResultTitle">
+                  <div class="chess-result-card">
+                    <button type="button" class="chess-result-close" id="btnCloseChessResult" aria-label="Close result card to inspect board" title="Close to inspect board &amp; moves">&times;</button>
+                    <div class="chess-result-badge" id="chessResultBadge" data-icon="trophy" aria-hidden="true"></div>
+                    <h3 class="chess-result-title" id="chessResultTitle">Checkmate!</h3>
+                    <p class="chess-result-sub" id="chessResultSub">Match Complete</p>
+                    <div class="chess-result-meta" id="chessResultMeta"></div>
+                    <button type="button" class="btn btn-chess-green chess-result-review-btn" id="btnChessResultReview">
+                      <span class="btn-icon" data-icon="chart" aria-hidden="true"></span> Game Review &amp; Accuracy
+                    </button>
+                    <div class="chess-result-actions">
+                      <button type="button" class="btn btn-primary" id="btnChessResultRematch">
+                        <span class="btn-icon" data-icon="refresh" aria-hidden="true"></span> Rematch
+                      </button>
+                      <button type="button" class="btn btn-secondary" id="btnChessResultHub">
+                        <span class="btn-icon" data-icon="home" aria-hidden="true"></span> Hub
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -521,6 +543,20 @@
                 </button>
                 <button class="btn-chess-act danger" id="btnChessResign" title="Resign Match">
                   <span data-icon="flag"></span><span>Resign</span>
+                </button>
+              </div>
+              <div class="chess-postgame-bar hidden" id="chessPostGameBar">
+                <button type="button" class="btn-chess-act review-cta" id="btnChessPostReview" title="Analyze Game &amp; Accuracy">
+                  <span data-icon="chart"></span><span>Review</span>
+                </button>
+                <button type="button" class="btn-chess-act" id="btnChessPostRematch" title="Play Rematch">
+                  <span data-icon="refresh"></span><span>Rematch</span>
+                </button>
+                <button type="button" class="btn-chess-act" id="btnChessPostResult" title="Show Result Summary">
+                  <span data-icon="trophy"></span><span>Result</span>
+                </button>
+                <button type="button" class="btn-chess-act" id="btnChessPostFlip" title="Flip Board">
+                  <span data-icon="flip"></span><span>Flip</span>
                 </button>
               </div>
               <div class="chess-footer-status" id="chessFooterStatus">White to move</div>
@@ -608,16 +644,6 @@
     <div class="draw-banner-actions">
       <button type="button" class="btn-draw-acc" id="btnAcceptDraw">Accept</button>
       <button type="button" class="btn-draw-dec" id="btnDeclineDraw">Decline</button>
-    </div>
-  </div>
-
-  <!-- Chess Pawn Promotion Modal -->
-  <div class="modal-overlay hidden" id="promoModal">
-    <div class="modal-card promo-modal-card">
-      <div class="modal-header">
-        <h3>Promote Pawn</h3>
-      </div>
-      <div class="promo-options" id="promoOptions"></div>
     </div>
   </div>
 

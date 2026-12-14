@@ -120,6 +120,7 @@ window.ChessBoard = (function () {
     hintArrow = null;
     autoSuggestArrow = null;
     lastAnimatedKey = '';
+    closePromotionPicker();
     if (autoFlipSide !== null) {
       boardFlipped = autoFlipSide === 'b';
     }
@@ -362,18 +363,139 @@ window.ChessBoard = (function () {
     );
   }
 
-  function resolveSquareFromPoint(container, clientX, clientY) {
-    const el = document.elementFromPoint(clientX, clientY)?.closest?.('.chess-sq');
-    if (el && container.contains(el)) {
-      return [Number(el.dataset.r), Number(el.dataset.c)];
+  /**
+   * Hardware-accelerated (translate3d) Chess.com-style drag-and-drop shared between
+   * Live Chess, Puzzles, and Analyzer. Caches board geometry & DOM squares at pointerdown
+   * so pointermove runs zero layout queries and snaps smoothly into board corners.
+   */
+  function startPieceDrag({ container, sq, piece, flipped, myMoves, startEvent, onComplete }) {
+    const startX = startEvent.clientX;
+    const startY = startEvent.clientY;
+    const pointerId = startEvent.pointerId;
+    const srcWrap = sq.querySelector('.chess-piece-wrap');
+    const boardRect = container.getBoundingClientRect();
+    const sqSize = boardRect.width / 8 || 56;
+    const edgeSlop = Math.min(22, sqSize * 0.38);
+
+    const legalLookup = new Map();
+    for (const m of myMoves) {
+      const tvr = flipped ? 7 - m.to[0] : m.to[0];
+      const tvc = flipped ? 7 - m.to[1] : m.to[1];
+      const cellEl = container.children[tvr * 8 + tvc] || null;
+      legalLookup.set(`${tvr},${tvc}`, { move: m, el: cellEl });
     }
-    const rect = container.getBoundingClientRect();
-    if (rect.width > 0 && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
-      const vc = Math.min(7, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * 8)));
-      const vr = Math.min(7, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * 8)));
-      return [boardFlipped ? 7 - vr : vr, boardFlipped ? 7 - vc : vc];
-    }
-    return null;
+
+    const resolveFromRect = (clientX, clientY) => {
+      if (
+        boardRect.width <= 0 ||
+        clientX < boardRect.left - edgeSlop ||
+        clientX > boardRect.right + edgeSlop ||
+        clientY < boardRect.top - edgeSlop ||
+        clientY > boardRect.bottom + edgeSlop
+      ) {
+        return null;
+      }
+      const vc = Math.min(7, Math.max(0, Math.floor(((clientX - boardRect.left) / boardRect.width) * 8)));
+      const vr = Math.min(7, Math.max(0, Math.floor(((clientY - boardRect.top) / boardRect.height) * 8)));
+      return {
+        vr,
+        vc,
+        r: flipped ? 7 - vr : vr,
+        c: flipped ? 7 - vc : vc,
+      };
+    };
+
+    let dragging = false;
+    let ghost = null;
+    let hoverRaf = null;
+    let latestX = startX;
+    let latestY = startY;
+    let lastHoverEl = null;
+
+    const updateHoverHighlight = () => {
+      hoverRaf = null;
+      if (!dragging) return;
+      const hit = resolveFromRect(latestX, latestY);
+      const nextEl = hit ? (legalLookup.get(`${hit.vr},${hit.vc}`)?.el || null) : null;
+      if (nextEl !== lastHoverEl) {
+        if (lastHoverEl) lastHoverEl.classList.remove('drag-over');
+        if (nextEl) nextEl.classList.add('drag-over');
+        lastHoverEl = nextEl;
+      }
+    };
+
+    const cleanup = () => {
+      if (hoverRaf !== null) {
+        cancelAnimationFrame(hoverRaf);
+        hoverRaf = null;
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      try {
+        if (pointerId != null && sq.hasPointerCapture?.(pointerId)) {
+          sq.releasePointerCapture(pointerId);
+        }
+      } catch (e) {}
+      if (lastHoverEl) {
+        lastHoverEl.classList.remove('drag-over');
+        lastHoverEl = null;
+      }
+      if (ghost) {
+        ghost.remove();
+        ghost = null;
+      }
+      if (srcWrap) srcWrap.style.opacity = '1';
+    };
+
+    const onPointerMove = (mv) => {
+      latestX = mv.clientX;
+      latestY = mv.clientY;
+      if (!dragging) {
+        if (Math.hypot(latestX - startX, latestY - startY) < 5) return;
+        dragging = true;
+        try {
+          if (pointerId != null) sq.setPointerCapture?.(pointerId);
+        } catch (e) {}
+        if (srcWrap) srcWrap.style.opacity = '0.2';
+        ghost = document.createElement('div');
+        ghost.className = 'chess-drag-ghost';
+        ghost.style.width = `${sqSize * 1.08}px`;
+        ghost.style.height = `${sqSize * 1.08}px`;
+        ghost.innerHTML = pieceSVG(piece);
+        ghost.style.transform = `translate3d(${latestX}px, ${latestY}px, 0) translate(-50%, -52%) scale(1.12)`;
+        document.body.appendChild(ghost);
+      } else if (ghost) {
+        ghost.style.transform = `translate3d(${latestX}px, ${latestY}px, 0) translate(-50%, -52%) scale(1.12)`;
+      }
+      if (hoverRaf === null) {
+        hoverRaf = requestAnimationFrame(updateHoverHighlight);
+      }
+    };
+
+    const onPointerCancel = () => {
+      const wasDragging = dragging;
+      cleanup();
+      onComplete({ dragging: wasDragging, cancelled: true, hit: null, legalMatch: null });
+    };
+
+    const onPointerUp = (up) => {
+      const wasDragging = dragging;
+      const dropX = up.clientX;
+      const dropY = up.clientY;
+      cleanup();
+      if (!wasDragging) {
+        onComplete({ dragging: false, cancelled: false, hit: null, legalMatch: null });
+        return;
+      }
+      const hit = resolveFromRect(dropX, dropY);
+      const legalMatch = hit ? (legalLookup.get(`${hit.vr},${hit.vc}`)?.move || null) : null;
+      onComplete({ dragging: true, cancelled: false, hit, legalMatch });
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
   }
 
   function submitVerifiedMove(GS, from, to, legalMovesFromFrom, onMove) {
@@ -382,10 +504,17 @@ window.ChessBoard = (function () {
     renderArrowOverlay();
     const promoMoves = legalMovesFromFrom.filter(m => m.to[0] === to[0] && m.to[1] === to[1] && m.promotion);
     if (promoMoves.length > 0) {
-      openPromotionModal(GS.chess.turn, from, to, (promo) => {
-        selectedSquare = null;
-        onMove(from, to, promo);
-      });
+      openInlinePromotionPicker(
+        GS.chess.turn,
+        to,
+        (promo) => {
+          selectedSquare = null;
+          onMove(from, to, promo);
+        },
+        () => {
+          render(GS, lastOnMove);
+        }
+      );
       return;
     }
     selectedSquare = null;
@@ -394,6 +523,7 @@ window.ChessBoard = (function () {
 
   function render(GS, onMove) {
     lastOnMove = onMove;
+    closePromotionPicker();
     const container = document.getElementById('chessBoardEl');
     if (!container || !GS.chess) return;
 
@@ -513,71 +643,28 @@ window.ChessBoard = (function () {
               if (lm) cell.classList.add(board[cr][cc] || lm.enPassant ? 'legal-capture' : 'legal-dot');
             });
 
-            const startX = e.clientX, startY = e.clientY;
-            let dragging = false;
-            let ghost = null;
-            const srcWrap = sq.querySelector('.chess-piece-wrap');
-            const sqRect = sq.getBoundingClientRect();
-
-            const onPointerMove = (mv) => {
-              const dist = Math.hypot(mv.clientX - startX, mv.clientY - startY);
-              if (!dragging && dist > 6) {
-                dragging = true;
-                if (srcWrap) srcWrap.style.opacity = '0.18';
-                ghost = document.createElement('div');
-                ghost.className = 'chess-drag-ghost';
-                ghost.style.width = `${sqRect.width * 1.08}px`;
-                ghost.style.height = `${sqRect.height * 1.08}px`;
-                ghost.innerHTML = pieceSVG(piece);
-                document.body.appendChild(ghost);
-              }
-              if (dragging && ghost) {
-                ghost.style.left = `${mv.clientX}px`;
-                ghost.style.top = `${mv.clientY}px`;
-                container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
-                const coords = resolveSquareFromPoint(container, mv.clientX, mv.clientY);
-                if (coords) {
-                  const [tr, tc] = coords;
-                  if (myMoves.some(m => m.to[0] === tr && m.to[1] === tc)) {
-                    const targetEl = container.querySelector(`.chess-sq[data-r="${tr}"][data-c="${tc}"]`);
-                    if (targetEl) targetEl.classList.add('drag-over');
-                  }
-                }
-              }
-            };
-
-            const onPointerUp = (up) => {
-              window.removeEventListener('pointermove', onPointerMove);
-              window.removeEventListener('pointerup', onPointerUp);
-              window.removeEventListener('pointercancel', onPointerUp);
-
-              container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
-              if (ghost) ghost.remove();
-              if (srcWrap) srcWrap.style.opacity = '1';
-
-              if (dragging) {
-                const coords = resolveSquareFromPoint(container, up.clientX, up.clientY);
-                if (coords) {
-                  const [tr, tc] = coords;
-                  if (myMoves.some(m => m.to[0] === tr && m.to[1] === tc)) {
+            startPieceDrag({
+              container,
+              sq,
+              piece,
+              flipped: boardFlipped,
+              myMoves,
+              startEvent: e,
+              onComplete: ({ dragging, hit, legalMatch }) => {
+                if (dragging) {
+                  if (hit && legalMatch) {
                     hintArrow = null;
                     skipNextSlide = true; // Direct drop doesn't need slide-in from origin
-                    submitVerifiedMove(GS, [r, c], [tr, tc], myMoves, onMove);
-                    return;
+                    submitVerifiedMove(GS, [r, c], [hit.r, hit.c], myMoves, onMove);
                   }
+                  // If dropped on an invalid square, leave piece cleanly selected without full DOM rebuild
+                } else if (wasAlreadySelected) {
+                  // Plain tap on already-selected piece -> deselect
+                  selectedSquare = null;
+                  render(GS, onMove);
                 }
-                // Dropped on invalid square -> keep piece selected cleanly
-                render(GS, onMove);
-              } else if (wasAlreadySelected) {
-                // Plain tap on already-selected piece -> deselect
-                selectedSquare = null;
-                render(GS, onMove);
-              }
-            };
-
-            window.addEventListener('pointermove', onPointerMove);
-            window.addEventListener('pointerup', onPointerUp);
-            window.addEventListener('pointercancel', onPointerUp);
+              },
+            });
             return;
           }
 
@@ -639,26 +726,82 @@ window.ChessBoard = (function () {
     fillSlot('chessBot', botPlayer, botSide);
   }
 
-  function openPromotionModal(side, from, to, onChoose) {
-    const modal = document.getElementById('promoModal');
-    const grid = document.getElementById('promoOptions');
-    if (!modal || !grid) {
+  let promoEscHandler = null;
+
+  function closePromotionPicker() {
+    document.getElementById('chessPromoScrim')?.remove();
+    if (promoEscHandler) {
+      window.removeEventListener('keydown', promoEscHandler);
+      promoEscHandler = null;
+    }
+  }
+
+  function openInlinePromotionPicker(side, to, onChoose, onCancel) {
+    closePromotionPicker();
+    const stage = document.getElementById('chessBoardEl')?.closest('.chess-board-stage');
+    if (!stage) {
       onChoose('Q');
       return;
     }
-    grid.innerHTML = '';
+
+    const vr = boardFlipped ? 7 - to[0] : to[0];
+    const vc = boardFlipped ? 7 - to[1] : to[1];
+    const atBottom = vr >= 4;
+
+    const scrim = document.createElement('div');
+    scrim.id = 'chessPromoScrim';
+    scrim.className = 'chess-promo-scrim';
+    scrim.addEventListener('pointerdown', (e) => {
+      if (e.target === scrim) {
+        e.stopPropagation();
+        closePromotionPicker();
+        onCancel?.();
+      }
+    });
+
+    const col = document.createElement('div');
+    col.className = `chess-promo-col ${atBottom ? 'from-bottom' : 'from-top'}`;
+    col.style.left = `${vc * 12.5}%`;
+    col.setAttribute('role', 'dialog');
+    col.setAttribute('aria-label', 'Choose promotion piece');
+
+    const names = { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' };
     for (const type of ['Q', 'R', 'B', 'N']) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'promo-choice';
+      btn.className = 'chess-promo-btn';
+      btn.setAttribute('aria-label', `Promote to ${names[type]}`);
       btn.innerHTML = pieceSVG(side + type);
-      btn.addEventListener('click', () => {
-        modal.classList.add('hidden');
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePromotionPicker();
         onChoose(type);
       });
-      grid.appendChild(btn);
+      col.appendChild(btn);
     }
-    modal.classList.remove('hidden');
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'chess-promo-cancel';
+    closeBtn.setAttribute('aria-label', 'Cancel promotion');
+    closeBtn.innerHTML = '&times;';
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePromotionPicker();
+      onCancel?.();
+    });
+    col.appendChild(closeBtn);
+
+    scrim.appendChild(col);
+    stage.appendChild(scrim);
+
+    promoEscHandler = (ev) => {
+      if (ev.key === 'Escape') {
+        closePromotionPicker();
+        onCancel?.();
+      }
+    };
+    window.addEventListener('keydown', promoEscHandler);
   }
 
   function renderSidePanel(GS) {
@@ -867,6 +1010,7 @@ window.ChessBoard = (function () {
     setTheme,
     pieceSVG,
     buildBoardArrowSvg,
+    startPieceDrag,
     resetSelection,
     setHintArrow,
     clearHintArrow,

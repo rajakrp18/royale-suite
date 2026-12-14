@@ -148,77 +148,27 @@ window.ChessStudio = (function () {
               if (lm) cell.classList.add(board[cr][cc] || lm.enPassant ? 'legal-capture' : 'legal-dot');
             });
 
-            const sx = e.clientX, sy = e.clientY;
-            let dragging = false, ghost = null;
-            const srcWrap = sq.querySelector('.chess-piece-wrap');
-            const rect = sq.getBoundingClientRect();
-
-            const resolveDropCoords = (clientX, clientY) => {
-              const under = document.elementFromPoint(clientX, clientY)?.closest?.('.chess-sq');
-              if (under && container.contains(under)) {
-                return [Number(under.dataset.r), Number(under.dataset.c)];
-              }
-              const cRect = container.getBoundingClientRect();
-              if (cRect.width > 0 && clientX >= cRect.left && clientX <= cRect.right && clientY >= cRect.top && clientY <= cRect.bottom) {
-                const vc = Math.min(7, Math.max(0, Math.floor(((clientX - cRect.left) / cRect.width) * 8)));
-                const vr = Math.min(7, Math.max(0, Math.floor(((clientY - cRect.top) / cRect.height) * 8)));
-                return [flipped ? 7 - vr : vr, flipped ? 7 - vc : vc];
-              }
-              return null;
-            };
-
-            const onMove = (mv) => {
-              if (!dragging && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 6) {
-                dragging = true;
-                if (srcWrap) srcWrap.style.opacity = '0.18';
-                ghost = document.createElement('div');
-                ghost.className = 'chess-drag-ghost';
-                ghost.style.width = `${rect.width * 1.08}px`;
-                ghost.style.height = `${rect.height * 1.08}px`;
-                ghost.innerHTML = window.ChessBoard.pieceSVG(piece);
-                document.body.appendChild(ghost);
-              }
-              if (dragging && ghost) {
-                ghost.style.left = `${mv.clientX}px`;
-                ghost.style.top = `${mv.clientY}px`;
-                container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
-                const coords = resolveDropCoords(mv.clientX, mv.clientY);
-                if (coords) {
-                  const [tr, tc] = coords;
-                  if (myMoves.some(m => m.to[0] === tr && m.to[1] === tc)) {
-                    const targetEl = container.querySelector(`.chess-sq[data-r="${tr}"][data-c="${tc}"]`);
-                    if (targetEl) targetEl.classList.add('drag-over');
+            if (window.ChessBoard.startPieceDrag) {
+              window.ChessBoard.startPieceDrag({
+                container,
+                sq,
+                piece,
+                flipped,
+                myMoves,
+                startEvent: e,
+                onComplete: ({ dragging, hit, legalMatch }) => {
+                  if (dragging) {
+                    if (hit && legalMatch) {
+                      onDragDrop([r, c], [hit.r, hit.c], legalMatch);
+                    }
+                  } else {
+                    onSquareClick?.(r, c, piece, targetMove, false);
                   }
-                }
-              }
-            };
-
-            const onUp = (up) => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
-              window.removeEventListener('pointercancel', onUp);
-              container.querySelectorAll('.chess-sq.drag-over').forEach(el => el.classList.remove('drag-over'));
-              if (ghost) ghost.remove();
-              if (srcWrap) srcWrap.style.opacity = '1';
-
-              if (dragging) {
-                const coords = resolveDropCoords(up.clientX, up.clientY);
-                if (coords) {
-                  const [tr, tc] = coords;
-                  const dropMove = myMoves.find(m => m.to[0] === tr && m.to[1] === tc);
-                  if (dropMove) {
-                    onDragDrop([r, c], [tr, tc], dropMove);
-                    return;
-                  }
-                }
-                onSquareClick?.(r, c, piece, null, true);
-              } else {
-                onSquareClick?.(r, c, piece, targetMove, false);
-              }
-            };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
-            window.addEventListener('pointercancel', onUp);
+                },
+              });
+            } else {
+              onSquareClick?.(r, c, piece, targetMove, false);
+            }
           });
         } else if (onSquareClick) {
           sq.addEventListener('click', () => onSquareClick(r, c, piece, targetMove));
@@ -627,8 +577,16 @@ window.ChessStudio = (function () {
     });
   }
 
-  function openAnalyzer(socket, showScreenFn, payload = null) {
+  let analyzerReturnScreen = 'welcome';
+
+  function openAnalyzer(socket, showScreenFn, payload = null, returnScreen = 'welcome') {
     window._royaleSocket = socket;
+    analyzerReturnScreen = returnScreen || 'welcome';
+    const backBtn = document.getElementById('btnAnalyzerBack');
+    if (backBtn) {
+      backBtn.title = analyzerReturnScreen === 'game' ? 'Back to Chess Board' : 'Back to Hub';
+      backBtn.setAttribute('aria-label', backBtn.title);
+    }
     showScreenFn('analyzer');
     if (payload && (payload.moves?.length || payload.pgn)) {
       runGameAnalysis(socket, payload);
@@ -658,7 +616,9 @@ window.ChessStudio = (function () {
     window._royaleSocket = socket;
 
     document.getElementById('btnPuzzleBack')?.addEventListener('click', () => showScreenFn('welcome'));
-    document.getElementById('btnAnalyzerBack')?.addEventListener('click', () => showScreenFn('welcome'));
+    document.getElementById('btnAnalyzerBack')?.addEventListener('click', () => {
+      showScreenFn(analyzerReturnScreen === 'game' ? 'game' : 'welcome');
+    });
     document.getElementById('btnAnalyzerFlip')?.addEventListener('click', () => {
       reviewFlipped = !reviewFlipped;
       if (reviewData) renderReviewFrame();
